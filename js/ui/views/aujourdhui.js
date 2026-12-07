@@ -1,7 +1,8 @@
 import { esc } from '../dom.js';
 import { store, today, insts, taches, equipe, equipeActive, absences, nomCollab, cat, estOuvre } from '../ctx.js';
 import { ligneInst, vide, majuscule } from './commun.js';
-import { addDays, fmtLong, fmtJour, mondayOf, range } from '../../core/dates.js';
+import { replanifications, propositions, moisParDefaut } from '../planif.js';
+import { addDays, fmtLong, fmtJour, mondayOf, range, fmtMois } from '../../core/dates.js';
 import { aPlanifier, enRetard } from '../../core/agenda.js';
 import { absencesLe, presence, typeAbsence } from '../../core/equipe.js';
 import { echeancier, ETATS } from '../../core/obligations.js';
@@ -20,6 +21,9 @@ export function render() {
   const retard = enRetard(taches(), d);
   const aplan = aPlanifier(taches());
   const inbox = store.list('inbox').length;
+  const aReplanifier = replanifications().length;
+  const moisPlanif = moisParDefaut();
+  const aPlanifierMois = propositions(moisPlanif).filter(p => p.statut !== 'deja').length;
   const obligs = echeancier({ obligations: store.list('obligations'), taches: taches(), equipe: equipe(), today: d })
     .filter(r => r.etat === 'retard' || r.etat === 'aplanifier');
   const seuil = store.reglages().seuilPresents ?? 0;
@@ -48,13 +52,15 @@ export function render() {
     <section class="card">
       <header><h2>À traiter</h2></header>
       <div class="stack">
+        ${ligneAlerte('#/planifier', aReplanifier, 'moment(s) à replanifier : absence', 'danger')}
+        ${ligneAlerte('#/planifier', aPlanifierMois, `double(s) écoute(s) / entretien(s) à planifier en ${fmtMois(`${moisPlanif}-01`).split(' ')[0]}`, 'warn')}
         ${ligneAlerte('#/avalider', inbox, 'dictée(s) à valider', 'accent')}
         ${ligneAlerte('#/taches?f=retard', retard.length, 'tâche(s) en retard', 'danger')}
         ${ligneAlerte('#/obligations', obligs.filter(o => o.etat === 'retard').length, 'obligation(s) en retard', 'danger')}
         ${ligneAlerte('#/obligations', obligs.filter(o => o.etat === 'aplanifier').length, 'obligation(s) à planifier', 'warn')}
         ${ligneAlerte('#/taches?f=aplanifier', aplan.length, 'tâche(s) sans date', 'warn')}
         ${ligneAlerte('#/equipe', joursBas.length, `jour(s) sous ${seuil} présents (3 sem.)`, 'danger')}
-        ${!inbox && !retard.length && !obligs.length && !aplan.length && !joursBas.length ? vide('Tout est à jour.') : ''}
+        ${!inbox && !aReplanifier && !aPlanifierMois && !retard.length && !obligs.length && !aplan.length && !joursBas.length ? vide('Tout est à jour.') : ''}
       </div>
     </section>
 

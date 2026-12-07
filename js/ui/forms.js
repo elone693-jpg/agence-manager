@@ -1,6 +1,6 @@
 // Formulaires : tâche, absence, collaborateur.
 
-import { store, equipe, equipeActive, cat, conflitsDe, today, nomCollab } from './ctx.js';
+import { store, equipe, equipeActive, cat, conflitsDe, today, nomCollab, reglagesBO } from './ctx.js';
 import { esc, ouvrirDialogue, toast, confirmer, telecharger, ICONES } from './dom.js';
 import { STATUTS, PRIOS, FREQS, instances } from '../core/agenda.js';
 import { TYPES_ABSENCE } from '../core/defaults.js';
@@ -144,6 +144,9 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
 
 // ---------- Absence ----------
 export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
+  if (id?.startsWith('bo:')) {
+    return toast('Absence saisie dans l’outil back office : modifiez-la là-bas.', { action: 'Ouvrir', onAction: () => window.open(reglagesBO().page, '_blank', 'noopener') });
+  }
   const existante = id ? store.get('absences', id) : null;
   const a = existante ?? { collab: equipeActive()[0]?.id, type: 'conges', du: today(), au: today(), portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '', ...preset };
   if (!equipe().length) return toast('Ajoutez d’abord un collaborateur.');

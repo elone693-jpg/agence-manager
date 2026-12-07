@@ -5,7 +5,9 @@ import { todayISO, mondayOf, isOuvre, addDays, dow, TERRITOIRES, territoireDuFus
 import { instances, conflits } from '../core/agenda.js';
 import { absencesLe, nomComplet } from '../core/equipe.js';
 import { analyser } from '../core/voix.js';
-import { GitHubSync } from '../sync/github.js';
+import { GitHubSync, b64ToUtf8 } from '../sync/github.js';
+import { DEFAUT_REGLAGES, DEFAUT_OBLIGATIONS } from '../core/defaults.js';
+import { joursAbsenceBO, absencesPourAM, servicesBO, serviceDe, donneesBO } from '../core/backoffice.js';
 import { estImportAgenda, lireImport, planImport, instancesRdv } from '../core/agendaIphone.js';
 import { buildIcs } from '../core/ics.js';
 
@@ -17,6 +19,13 @@ const lire = cle => { try { return JSON.parse(localStorage.getItem(cle) ?? 'null
 const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); return true; } catch { return false; } };
 
 export const store = new Store(lire(CLE_DONNEES) ?? undefined);
+
+// Obligations ajoutées après la première version : présentes sur tous les appareils, datées de 1
+// pour ne jamais écraser un réglage déjà fait ailleurs.
+for (const o of DEFAUT_OBLIGATIONS) if (!store.data.obligations[o.id]) store.data.obligations[o.id] = { ...o, _t: 1 };
+
+export const reglagesBO = () => ({ ...DEFAUT_REGLAGES.backoffice, ...(store.reglages().backoffice ?? {}) });
+export const reglagesPlanif = () => ({ ...DEFAUT_REGLAGES.planif, ...(store.reglages().planif ?? {}) });
 
 // Territoire de l'agence (jours fériés) et fuseau horaire : réglés, sinon déduits de l'appareil.
 export const territoire = () => store.reglages().territoire || territoireDuFuseau();
@@ -54,7 +63,8 @@ export const sauverUi = () => ecrire(CLE_UI, { filtreTaches: ui.filtreTaches, on
 export const today = () => todayISO();
 export const equipe = () => store.list('equipe').sort((a, b) => (a.prenom + a.nom).localeCompare(b.prenom + b.nom, 'fr'));
 export const equipeActive = () => equipe().filter(c => c.actif !== false);
-export const absences = () => store.list('absences');
+// Absences : celles saisies ici + celles du back office (lecture seule, source 'bo').
+export const absences = () => [...store.list('absences'), ...absencesBO()];
 export const taches = () => store.list('taches');
 export const rdvs = () => store.list('agenda');
 // avecAgenda : ajoute les rendez-vous importés de l'iPhone (lecture seule).
@@ -134,6 +144,7 @@ export const sync = {
       if (nbDictees) this.nouvellesDictees?.(nbDictees);
       if (rdvImportes) this.agendaImporte?.(rdvImportes);
       // 4. Calendrier abonné (iPhone, Mac, montre) : republié seulement s'il a changé.
+      await actualiserBO(gh);
       await publierCalendrierSiBesoin(gh);
       this.derniere = new Date();
       this.set('ok', `Synchronisé à ${this.derniere.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`);
@@ -192,6 +203,79 @@ async function publierCalendrierSiBesoin(gh) {
   }
 }
 const hashTexte = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
+
+// ---------- Outil back office ----------
+// Lecture seule : son fichier de données (absences, équipe) et son moteur de rotation (qui est de service).
+const CLE_BO = 'am:bo', CLE_BO_MOTEUR = 'am:bo-moteur';
+export const bo = { cache: lire(CLE_BO), message: '', enCours: false };
+export const boEquipe = () => donneesBO(bo.cache?.payload).equipe ?? {};
+export const boRelie = () => reglagesBO().actif && !!bo.cache?.payload;
+
+let memoAbsBO = { cle: '', val: [] };
+export function absencesBO() {
+  const r = reglagesBO();
+  if (!r.actif || !bo.cache?.payload) return [];
+  const cle = `${bo.cache.lu}|${JSON.stringify(r.correspondance)}|${today()}`;
+  if (memoAbsBO.cle !== cle) memoAbsBO = { cle, val: absencesPourAM(joursAbsenceBO(bo.cache.payload, addDays(today(), -60), addDays(today(), 200)), r.correspondance) };
+  return memoAbsBO.val;
+}
+let memoServ = { cle: '', val: {} };
+// Portion de service back office du collaborateur ce jour-là ('journee' | 'matin' | 'apresmidi' | null).
+export function serviceBO(amId, date) {
+  const r = reglagesBO();
+  if (!r.actif || !bo.cache?.jours) return null;
+  if (memoServ.cle !== bo.cache.calculeLe) memoServ = { cle: bo.cache.calculeLe, val: servicesBO(bo.cache.jours) };
+  return serviceDe(memoServ.val, r.correspondance, amId, date);
+}
+
+function calculerServices(html, payload) {
+  return new Promise((ok, ko) => {
+    let w;
+    try { w = new Worker(new URL('../bo/worker.js', import.meta.url), { type: 'module' }); } catch (e) { return ko(e); }
+    const minuteur = setTimeout(() => { w.terminate(); ko(new Error('calcul trop long')); }, 15000);
+    w.onmessage = ({ data }) => { clearTimeout(minuteur); w.terminate(); data.ok ? ok(data.jours) : ko(new Error(data.erreur)); };
+    w.onerror = e => { clearTimeout(minuteur); w.terminate(); ko(new Error(e.message || 'erreur du moteur')); };
+    w.postMessage({ html, payload, today: today(), from: addDays(today(), -7), to: addDays(today(), 120) });
+  });
+}
+
+async function actualiserBO(gh) {
+  const r = reglagesBO();
+  if (!r.actif || bo.enCours) return;
+  bo.enCours = true;
+  try {
+    const base = `https://api.github.com/repos/${r.depot}`;
+    const { status, json } = await gh.requete(`${base}/contents/donnees.json`);
+    if (status === 404) throw Object.assign(new Error('introuvable'), { status: 404 });
+    const b64 = json.content || (await gh.requete(`${base}/git/blobs/${json.sha}`)).json.content;
+    const payload = JSON.parse(b64ToUtf8(b64));
+    // Moteur de rotation : la page publiée du back office, relue une fois par jour.
+    let moteur = lire(CLE_BO_MOTEUR), nouveauMoteur = false;
+    if (!moteur?.html || Date.now() - moteur.lu > 86400000) {
+      try {
+        const html = await (await fetch(new URL('index.html', r.page), { cache: 'no-cache' })).text();
+        moteur = { html, lu: Date.now() }; nouveauMoteur = true;
+        ecrire(CLE_BO_MOTEUR, moteur);
+      } catch { /* hors ligne : on garde l'ancien moteur */ }
+    }
+    let jours = bo.cache?.jours ?? null, calculeLe = bo.cache?.calculeLe ?? '', alerte = '';
+    if (moteur?.html && (nouveauMoteur || json.sha !== bo.cache?.sha || !jours || !calculeLe.startsWith(today()))) {
+      try { jours = await calculerServices(moteur.html, payload); calculeLe = `${today()} ${Date.now()}`; }
+      catch (e) { alerte = ` Jours de back office indisponibles (${e.message}).`; }
+    }
+    bo.cache = { payload, sha: json.sha, lu: new Date().toISOString(), jours, calculeLe };
+    ecrire(CLE_BO, bo.cache);
+    const n = Object.keys(donneesBO(payload).absences ?? {}).length;
+    bo.message = `Back office lu à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : ${n} absence(s).${alerte}`;
+    store.emit();
+  } catch (e) {
+    bo.message = e.status === 404 || e.status === 403
+      ? 'Back office illisible : ajoutez le dépôt rotation-back-office-donnees à votre clé d’accès (Contents : lecture).'
+      : `Back office non lu : ${e.message}`;
+  } finally {
+    bo.enCours = false;
+  }
+}
 
 // Raccourcis de dates pour les vues.
 export const semaineDe = iso => Array.from({ length: 7 }, (_, i) => addDays(mondayOf(iso), i));

@@ -1,5 +1,6 @@
 import { esc } from '../dom.js';
-import { store, sync, rdvs, calendrier, territoire, fuseau } from '../ctx.js';
+import { store, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe } from '../ctx.js';
+import { proposerCorrespondances } from '../../core/backoffice.js';
 import { htmlBoutonsJumelage } from '../jumelage.js';
 import { TERRITOIRES, USAGES, territoireDuFuseau, feries, fmtJour } from '../../core/dates.js';
 
@@ -76,6 +77,8 @@ Corps (JSON) : title = Dictée
     </ol>
     <p class="tiny faint" style="margin:0">Exemples : « Double écoute avec Marc mardi à 14 h » · « Carla en congés du 2 au 6 novembre » · « Rappelle-moi de valider les visas » · « Mémo : commander des fournitures ».</p>
   </section>
+
+  ${sectionBO(cfg)}
 
   ${sectionAgenda(cfg)}
 
@@ -184,4 +187,42 @@ function usagesHtml(r) {
       <div class="chips" style="margin-top:6px">${dispo.map(u => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-change="usage-ferie" data-u="${u.id}" ${(r.usagesFeries ?? []).includes(u.id) ? 'checked' : ''} style="accent-color:var(--accent)"> ${esc(u.nom)}</label>`).join('')}</div>
       <div class="tiny faint" style="margin-top:4px">Selon votre accord d’entreprise. Ces jours sont traités comme fériés (planning, créneaux libres, effectif).</div>` : ''}
   </div>`;
+}
+
+function sectionBO(cfg) {
+  const b = reglagesBO();
+  const eqBO = Object.entries(boEquipe());
+  const am = equipe();
+  const sugg = Object.fromEntries(proposerCorrespondances(boEquipe(), am).map(s => [s.boId, s]));
+  const nomAM = id => { const c = am.find(x => x.id === id); return c ? `${c.prenom} ${c.nom ?? ''}`.trim() : ''; };
+  return `<section class="card span-2" id="back-office">
+    <header><h2>Outil back office</h2>${b.actif && bo.message ? `<span class="pill ${/illisible|non lu|indisponibles/.test(bo.message) ? 'danger' : 'ok'}">${esc(bo.message.split(' : ')[0])}</span>` : ''}</header>
+    <p class="small muted" style="margin-top:0">Relie AgenceManager à l’outil « Rotation back office » (lecture seule) : ses absences apparaissent ici, et le planificateur connaît les jours où chacun est de back office.</p>
+    ${!cfg.token ? '<div class="alert info">Activez d’abord la synchronisation ci-dessus : la lecture passe par votre clé GitHub.</div>' : ''}
+    <label class="check"><input type="checkbox" data-change="bo-actif" ${b.actif ? 'checked' : ''} ${cfg.token ? '' : 'disabled'}> Lire l’outil back office</label>
+    ${b.actif ? `
+      ${bo.message ? `<p class="small" style="margin:8px 0;${/illisible|non lu|indisponibles/.test(bo.message) ? 'color:var(--danger)' : ''}">${esc(bo.message)}</p>` : '<p class="small muted">Lecture à la prochaine synchronisation.</p>'}
+      <details ${/illisible/.test(bo.message) ? 'open' : ''}><summary class="small" style="cursor:pointer">Accès à ses données (une fois)</summary>
+        <p class="small" style="margin:6px 0">Sur github.com : Settings → Developer settings → Fine-grained tokens → votre clé → <i>Repository access</i> : cochez aussi <b>${esc(b.depot.split('/')[1] ?? b.depot)}</b> → <i>Permissions</i> : <b>Contents</b> en lecture suffit pour ce dépôt → Update.</p>
+        <label class="field" style="max-width:420px"><span>Dépôt de données du back office</span><input type="text" value="${esc(b.depot)}" data-change="bo-depot" autocapitalize="off" spellcheck="false"></label>
+      </details>
+      ${eqBO.length ? `<h3 style="margin:14px 0 6px">Correspondance des collaborateurs</h3>
+        <div class="list">${eqBO.map(([boId, c]) => {
+          const choisi = b.correspondance[boId] ?? '';
+          const s = sugg[boId];
+          const aVerifier = choisi && s?.amId === choisi && s.certitude === 'probable';
+          return `<div class="item" style="cursor:default;flex-wrap:wrap">
+            <div class="what" style="min-width:140px"><div class="title">${esc(c.nom)}</div><div class="meta">Back office${c.actif === false ? ' · inactif' : ''}</div></div>
+            <span class="faint">→</span>
+            <select data-change="bo-corr" data-bo="${esc(boId)}" style="max-width:240px" aria-label="Correspondant de ${esc(c.nom)}">
+              <option value="">Non relié</option>
+              ${am.map(a => `<option value="${a.id}"${a.id === choisi ? ' selected' : ''}>${esc(nomAM(a.id))}</option>`).join('')}
+            </select>
+            ${aVerifier ? '<span class="pill warn">orthographe différente : à vérifier</span>' : ''}
+            ${!choisi && s?.amId ? `<span class="pill">suggestion : ${esc(nomAM(s.amId))}</span>` : ''}
+          </div>`;
+        }).join('')}</div>
+        <div class="row" style="margin-top:8px"><button class="btn small" data-act="bo-suggestions">Compléter avec les suggestions</button></div>
+        <p class="tiny faint" style="margin:8px 0 0">Les absences d’un collaborateur non relié ne sont pas reprises. Pour modifier une absence du back office, faites-le dans l’outil back office.</p>` : ''}` : ''}
+  </section>`;
 }
