@@ -20,6 +20,7 @@ export const TYPES_ABSENCE = [
   { id: 'maladie', nom: 'Maladie', couleur: '#e26d8c', absent: true },
   { id: 'recup', nom: 'Récupération', couleur: '#e3a33b', absent: true },
   { id: 'autre', nom: 'Autre absence', couleur: '#8a8f98', absent: true },
+  { id: 'tempspartiel', nom: 'Temps partiel', couleur: '#b07cc6', absent: true },
   { id: 'teletravail', nom: 'Télétravail', couleur: '#2fb38a', absent: false },
 ];
 
@@ -33,6 +34,8 @@ export const DEFAUT_OBLIGATIONS = [
     periodeMois: 12, premiereMois: 12, alerteJours: 30, duree: 60, actif: true },
   { id: 'coaching', titre: 'Double écoute / coaching', cat: 'coaching', parCollab: true,
     periodeMois: 1, premiereMois: 1, alerteJours: 7, duree: 60, actif: true },
+  { id: 'mensuel', titre: 'Entretien mensuel', cat: 'entretien', parCollab: true,
+    periodeMois: 1, premiereMois: 1, alerteJours: 7, duree: 45, actif: true },
   { id: 'one2one', titre: 'One-to-one', cat: 'entretien', parCollab: true,
     periodeMois: 1, premiereMois: 1, alerteJours: 7, duree: 30, actif: false },
   { id: 'reporting', titre: 'Reporting mensuel agence', cat: 'admin', parCollab: false,
@@ -52,4 +55,7 @@ export const DEFAUT_REGLAGES = {
   categorieDefaut: 'admin',
   territoire: '',      // '' = déduit du fuseau de l'appareil
   usagesFeries: [],   // jours chômés d'usage cochés par l'agence
+  // Lien avec l'outil « Rotation back office » et préférences du planificateur.
+  backoffice: { actif: false, depot: 'elone693-jpg/rotation-back-office-donnees', page: 'https://elone693-jpg.github.io/rotation-back-office/', correspondance: {} },
+  planif: { fenetre: 10, eviterBO: true, maxParJour: 3, activites: ['de', 'em'], exclus: [] },
 };

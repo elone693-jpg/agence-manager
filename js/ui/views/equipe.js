@@ -1,5 +1,5 @@
 import { esc, ICONES } from '../dom.js';
-import { ui, store, today, equipe, absences, nomCollab } from '../ctx.js';
+import { ui, store, today, equipe, absences, nomCollab, serviceBO, boRelie } from '../ctx.js';
 import { vide } from './commun.js';
 import { addDays, dow, fmtCourt, fmtJour, isWeekend, ferie } from '../../core/dates.js';
 import { absencesLe, actifLe, heuresFormation, initiales, nomComplet, presence, typeAbsence } from '../../core/equipe.js';
@@ -35,9 +35,11 @@ function grille() {
     if (!actifLe(c, x)) return '<td class="faint">–</td>';
     if (ferie(x)) return '<td class="we"></td>';
     const a = absencesLe(abs, x).find(z => z.collab === c.id && z.statut !== 'refusee');
-    if (!a) return `<td data-act="nouvelle-absence" data-collab="${c.id}" data-date="${x}" style="cursor:copy"></td>`;
+    const serv = serviceBO(c.id, x);
+    const marqueBO = serv ? `<span class="bo-tag" title="De back office${serv === 'journee' ? '' : serv === 'matin' ? ' le matin' : ' l’après-midi'}">BO</span>` : '';
+    if (!a) return `<td data-act="nouvelle-absence" data-collab="${c.id}" data-date="${x}" style="cursor:copy">${marqueBO}</td>`;
     const t = typeAbsence(a.type);
-    return `<td><span class="cell-abs${a.portion !== 'journee' ? ` half-${a.portion}` : ''}${a.statut === 'demandee' ? ' demande' : ''}" style="--c:${esc(t.couleur)}" data-act="ouvrir-absence" data-id="${esc(a.id)}" title="${esc(`${nomComplet(c)} · ${t.nom}${a.portion !== 'journee' ? ` (${a.portion === 'matin' ? 'matin' : 'après-midi'})` : ''}${a.statut === 'demandee' ? ' · demandée' : ''}`)}"></span></td>`;
+    return `<td><span class="cell-abs${a.portion !== 'journee' ? ` half-${a.portion}` : ''}${a.statut === 'demandee' ? ' demande' : ''}" style="--c:${esc(t.couleur)}" data-act="ouvrir-absence" data-id="${esc(a.id)}" title="${esc(`${nomComplet(c)} · ${t.nom}${a.portion !== 'journee' ? ` (${a.portion === 'matin' ? 'matin' : 'après-midi'})` : ''}${a.statut === 'demandee' ? ' · demandée' : ''}${a.source === 'bo' ? ' · saisie dans le back office' : ''}`)}"></span></td>`;
   };
 
   return `<section class="card">
@@ -54,7 +56,7 @@ function grille() {
         ${membres.map(c => `<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="avatar" style="--c:${esc(c.couleur)};width:22px;height:22px;font-size:9px">${esc(initiales(c))}</span>${esc(nomComplet(c))}</span></td>${jours.map(x => cellule(c, x)).join('')}</tr>`).join('')}
         <tr><td><b>Présents</b></td>${jours.map(x => { if (ferie(x)) return `<td class="we tiny" title="${esc(ferie(x))}">férié</td>`; const p = presence(equipe(), abs, x); return `<td class="tot${p.presents < seuil ? ' low' : ''}">${String(p.presents).replace('.', ',')}</td>`; }).join('')}</tr>
       </tbody></table></div>
-    <div class="chips" style="margin-top:12px">${TYPES_ABSENCE.map(t => `<span class="pill"><span class="dot" style="--c:${esc(t.couleur)}"></span>${esc(t.nom)}</span>`).join('')}<span class="pill">Hachuré : demandée</span></div>
+    <div class="chips" style="margin-top:12px">${TYPES_ABSENCE.map(t => `<span class="pill"><span class="dot" style="--c:${esc(t.couleur)}"></span>${esc(t.nom)}</span>`).join('')}<span class="pill">Hachuré : demandée</span>${boRelie() ? '<span class="pill"><span class="bo-tag">BO</span> de back office</span>' : ''}</div>
     <p class="tiny faint" style="margin:8px 0 0">Cliquez sur une case vide pour saisir une absence. Les demandes non validées ne réduisent pas l’effectif.</p>
   </section>`;
 }
@@ -86,6 +88,7 @@ function listeAbsences() {
       <span class="dot" style="--c:${esc(t.couleur)}"></span>
       <div class="what"><div class="title">${esc(nomCollab(a.collab))} · ${esc(t.nom)}</div>
         <div class="meta">${esc(fmtJour(a.du))}${a.au && a.au !== a.du ? ` → ${esc(fmtJour(a.au))}` : ''}${a.portionDebut && a.portionDebut !== 'journee' ? ` · ${a.portionDebut === 'matin' ? 'matin' : 'après-midi'}` : ''}${a.heures ? ` · ${a.heures} h` : ''}</div></div>
+      ${a.source === 'bo' ? '<span class="pill">back office</span>' : ''}
       ${a.statut === 'demandee' ? `<button class="btn small" data-act="valider-absence" data-id="${esc(a.id)}">Valider</button>` : ''}
     </div>`;
   };

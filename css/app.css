@@ -193,6 +193,12 @@ label.field > span { padding-left: 2px; }
 .cell-abs.half-apresmidi { background: linear-gradient(to left, var(--c) 50%, transparent 50%); border: 1px solid var(--c); }
 .cell-abs.demande { opacity: .45; background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,.5) 4px 8px); }
 .tot.low { color: var(--danger); font-weight: 700; }
+.planif td { text-align: left; vertical-align: top; padding: 8px 6px; min-width: 250px; }
+.planif td:first-child { min-width: 150px; }
+.planif th { text-align: left; padding: 6px; }
+.planif td.retire { opacity: .45; }
+.planif td.retire input { text-decoration: line-through; }
+.bo-tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .02em; padding: 1px 4px; border-radius: 4px; background: var(--surface-3); color: var(--muted); }
 
 /* ---------- Dialogues ---------- */
 dialog { border: 0; padding: 0; border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.35); width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); }

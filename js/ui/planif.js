@@ -1,0 +1,71 @@
+// Branche le planificateur sur les données de l'app : absences (dont back office), jours de back office,
+// agenda du manager (tâches et rendez-vous de l'iPhone), moments déjà prévus.
+
+import { store, today, insts, absences, estOuvre, equipeActive, serviceBO, boRelie, reglagesPlanif, taches } from './ctx.js';
+import { proposerMois, aReplanifier, ACTIVITES } from '../core/planificateur.js';
+import { absencesLe } from '../core/equipe.js';
+import { addDays, toMin } from '../core/dates.js';
+
+const OBLIG_ACT = Object.fromEntries(Object.values(ACTIVITES).map(a => [a.oblig, a.id]));
+
+// Portion d'absence d'un collaborateur un jour donné (les absences demandées comptent : on ne planifie pas dessus).
+function portionAbsence(abs, collab, date) {
+  const l = absencesLe(abs, date).filter(a => a.collab === collab && a.absent);
+  if (!l.length) return null;
+  const p = new Set(l.map(a => a.portion));
+  return p.has('journee') || (p.has('matin') && p.has('apresmidi')) ? 'journee' : [...p][0];
+}
+
+export function dependances() {
+  const r = store.reglages(), p = reglagesPlanif();
+  const abs = absences();
+  const obligs = Object.fromEntries(store.list('obligations').map(o => [o.id, o]));
+  return {
+    estOuvre,
+    absence: (c, d) => portionAbsence(abs, c, d),
+    service: boRelie() ? (c, d) => serviceBO(c, d) : () => null,
+    occupe: d => insts(d, d, { avecAgenda: true }).filter(i => i.debut && i.statut !== 'annule')
+      .map(i => [toMin(i.debut), toMin(i.fin) ?? toMin(i.debut) + 60]),
+    moments: d => insts(d, d).filter(i => i.statut !== 'annule' && OBLIG_ACT[i.tache.oblig]).length,
+    durees: { de: obligs.coaching?.duree ?? ACTIVITES.de.duree, em: obligs.mensuel?.duree ?? ACTIVITES.em.duree },
+    fenetre: p.fenetre, eviterBO: p.eviterBO && boRelie(), maxParJour: p.maxParJour,
+    heureDebut: r.heureDebut ?? '08:30', heureFin: r.heureFin ?? '18:00',
+  };
+}
+
+// Moment déjà prévu ce mois-là pour ce collaborateur (tâche liée à l'obligation, non annulée).
+export const existantDans = mois => (collab, actId) => {
+  const oblig = ACTIVITES[actId].oblig;
+  const t = taches().find(x => x.oblig === oblig && x.statut !== 'annule' && (x.collabs ?? []).includes(collab) && (x.date ?? '').startsWith(mois));
+  return t ? { id: t.id, date: t.date, debut: t.debut, fin: t.fin } : null;
+};
+
+export const collabsAPlanifier = () => {
+  const exclus = new Set(reglagesPlanif().exclus);
+  return equipeActive().filter(c => !exclus.has(c.id));
+};
+
+export const moisParDefaut = () => {
+  const d = today(), p = reglagesPlanif();
+  // Au-delà de la fenêtre de début de mois, on prépare le mois suivant.
+  return Number(d.slice(8)) > Math.max(10, p.fenetre + 4) ? addDays(`${d.slice(0, 7)}-28`, 7).slice(0, 7) : d.slice(0, 7);
+};
+
+export function propositions(mois) {
+  const p = reglagesPlanif();
+  if (mois < today().slice(0, 7)) return [];
+  const depuis = mois === today().slice(0, 7) ? addDays(today(), 1) : `${mois}-01`;
+  return proposerMois({ ...dependances(), mois, collabs: collabsAPlanifier(), activites: p.activites, existant: existantDans(mois), depuis });
+}
+
+// Moments à venir (90 jours) qui tombent désormais pendant une absence, avec une autre date proposée.
+export function replanifications() {
+  const d = today(), fin = addDays(d, 90);
+  const liste = taches()
+    .filter(t => OBLIG_ACT[t.oblig] && t.statut === 'afaire' && !t.rec && t.date > d && t.date <= fin && t.debut && t.collabs?.length)
+    .map(t => ({ id: t.id, collab: t.collabs[0], activite: OBLIG_ACT[t.oblig], date: t.date, debut: t.debut, fin: t.fin || t.debut, titre: t.titre }));
+  if (!liste.length) return [];
+  // L'autre moment de la même personne garde son jour : on évite d'y ajouter celui-ci.
+  const joursPris = c => taches().filter(t => OBLIG_ACT[t.oblig] && t.statut !== 'annule' && (t.collabs ?? []).includes(c) && t.date).map(t => t.date);
+  return aReplanifier(liste, { ...dependances(), joursPris, depuis: addDays(d, 1) });
+}

@@ -1,6 +1,6 @@
 // Point d'entrée : navigation, actions de l'interface, saisie/dictée, synchro automatique.
 
-import { store, ui, sauverUi, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau } from './ui/ctx.js';
+import { store, ui, sauverUi, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe } from './ui/ctx.js';
 import { $, esc, toast, ouvrirDialogue, confirmer, telecharger, ICONES } from './ui/dom.js';
 import { ouvrirTache, ouvrirAbsence, ouvrirCollab } from './ui/forms.js';
 import { basculerFait } from './ui/views/commun.js';
@@ -11,8 +11,10 @@ import * as vEquipe from './ui/views/equipe.js';
 import * as vObligations from './ui/views/obligations.js';
 import * as vAValider from './ui/views/avalider.js';
 import * as vReglages from './ui/views/reglages.js';
+import * as vPlanifier from './ui/views/planifier.js';
 import { analyser } from './core/voix.js';
 import { creneauLibre } from './core/agenda.js';
+import { proposerCorrespondances } from './core/backoffice.js';
 import { addDays, fmtJour, fmtHeure, toMin } from './core/dates.js';
 import { buildIcs } from './core/ics.js';
 import { emptyData, merge } from './core/store.js';
@@ -20,7 +22,7 @@ import { donneesExemple } from './ui/exemple.js';
 import { afficherCodeJumelage, scannerJumelage, traiterLienJumelage } from './ui/jumelage.js';
 import { typeAbsence } from './core/equipe.js';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -28,6 +30,7 @@ const VUES = {
   planning: { mod: vPlanning, nom: 'Planning', icone: ICONES.planning },
   taches: { mod: vTaches, nom: 'Tâches', icone: ICONES.taches },
   equipe: { mod: vEquipe, nom: 'Équipe', icone: ICONES.equipe },
+  planifier: { mod: vPlanifier, nom: 'Planifier', icone: ICONES.calendrier },
   obligations: { mod: vObligations, nom: 'Obligations', icone: ICONES.obligations },
   avalider: { mod: vAValider, nom: 'À valider', icone: ICONES.avalider },
   reglages: { mod: vReglages, nom: 'Réglages', icone: ICONES.reglages },
@@ -55,7 +58,7 @@ function rendreNav() {
   const inbox = store.list('inbox').length;
   const lien = (id, mobile = false) => {
     const v = VUES[id];
-    const courant = ui.vue === id || (mobile && id === 'plus' && ['obligations', 'avalider', 'reglages'].includes(ui.vue));
+    const courant = ui.vue === id || (mobile && id === 'plus' && ['planifier', 'obligations', 'avalider', 'reglages'].includes(ui.vue));
     if (id === 'plus') return `<a href="#/plus" ${courant ? 'aria-current="page"' : ''}>${ICONES.plusMenu}<span>Plus</span>${inbox ? `<span class="badge">${inbox}</span>` : ''}</a>`;
     const b = id === 'avalider' && inbox ? `<span class="badge">${inbox}</span>` : '';
     return `<a href="#/${id}" ${courant ? 'aria-current="page"' : ''}>${v.icone}<span>${v.nom}</span>${b}</a>`;
@@ -65,7 +68,7 @@ function rendreNav() {
 }
 
 function vuePlus() {
-  return `<div class="stack">${['obligations', 'avalider', 'reglages'].map(id => `<a class="card row" href="#/${id}" style="text-decoration:none;color:inherit">${VUES[id].icone}<b>${VUES[id].nom}</b><span class="spacer"></span>${id === 'avalider' && store.list('inbox').length ? `<span class="badge">${store.list('inbox').length}</span>` : ''}<span class="faint">›</span></a>`).join('')}</div>`;
+  return `<div class="stack">${['planifier', 'obligations', 'avalider', 'reglages'].map(id => `<a class="card row" href="#/${id}" style="text-decoration:none;color:inherit">${VUES[id].icone}<b>${VUES[id].nom}</b><span class="spacer"></span>${id === 'avalider' && store.list('inbox').length ? `<span class="badge">${store.list('inbox').length}</span>` : ''}<span class="faint">›</span></a>`).join('')}</div>`;
 }
 
 let rafRendu = 0;
@@ -147,6 +150,18 @@ const ACTIONS = {
     if (!(await confirmer(sync.config() ? 'Effacer les données de cet appareil ? Celles du dépôt reviendront à la prochaine synchro : déconnectez d’abord la synchro pour repartir de zéro.' : 'Effacer toutes les données de cet appareil ? Exportez une sauvegarde avant.', { ok: 'Effacer', danger: true }))) return;
     store.replace(emptyData(0)); toast('Données effacées');
   },
+  'planif-mois': el => { vPlanifier.changerMois(Number(el.dataset.delta)); rendre(); },
+  'planif-retirer': el => { vPlanifier.basculerRetire(el.dataset.k); rendre(); },
+  'planif-creer': () => {
+    const n = vPlanifier.creer();
+    toast(`${n} rendez-vous créé(s)`, { action: 'Voir le planning', onAction: () => { location.hash = '#/planning'; } });
+  },
+  'planif-deplacer': el => {
+    const avant = store.get('taches', el.dataset.id);
+    store.patch('taches', el.dataset.id, { date: el.dataset.date, debut: el.dataset.debut, fin: el.dataset.fin });
+    toast(`Déplacé au ${fmtJour(el.dataset.date)} à ${fmtHeure(el.dataset.debut)}`, { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { date: avant.date, debut: avant.debut, fin: avant.fin }) });
+  },
+  'bo-suggestions': () => appliquerSuggestionsBO(),
   'jumeler-afficher': () => afficherCodeJumelage(),
   'jumeler-scanner': () => scannerJumelage(),
   capture: () => ouvrirCapture(),
@@ -179,6 +194,29 @@ document.addEventListener('change', async e => {
   if (k === 'cal-actif') {
     store.put('reglages', { ...r, id: 'general', calendrier: { ...(r.calendrier ?? {}), actif: el.checked } });
     if (el.checked) { toast('Publication du calendrier…'); sync.lancer(); }
+  }
+  if (k === 'planif-date' || k === 'planif-heure') { vPlanifier.modifier(el.dataset.k, k === 'planif-date' ? 'date' : 'debut', el.value); rendre(); }
+  if (k === 'planif-act') {
+    const acts = new Set(reglagesPlanif().activites);
+    el.checked ? acts.add(el.dataset.a) : acts.delete(el.dataset.a);
+    vPlanifier.preference('activites', ['de', 'em'].filter(a => acts.has(a)));
+  }
+  if (k === 'planif-opt') vPlanifier.preference(el.dataset.o, el.type === 'checkbox' ? el.checked : Math.max(1, Number(el.value) || 1));
+  if (k === 'planif-exclu') {
+    const ex = new Set(reglagesPlanif().exclus);
+    el.checked ? ex.delete(el.dataset.id) : ex.add(el.dataset.id);
+    vPlanifier.preference('exclus', [...ex]);
+  }
+  if (k === 'bo-actif' || k === 'bo-depot') {
+    const b = reglagesBO();
+    store.put('reglages', { ...r, id: 'general', backoffice: { ...b, ...(k === 'bo-actif' ? { actif: el.checked } : { depot: el.value.trim().replace(/^https?:\/\/github\.com\//, '') }) } });
+    if (k === 'bo-actif' && el.checked) { toast('Lecture du back office…'); sync.lancer().then(() => { if (!Object.keys(reglagesBO().correspondance).length) appliquerSuggestionsBO(); }); }
+  }
+  if (k === 'bo-corr') {
+    const b = reglagesBO();
+    const corr = { ...b.correspondance };
+    if (el.value) corr[el.dataset.bo] = el.value; else delete corr[el.dataset.bo];
+    store.put('reglages', { ...r, id: 'general', backoffice: { ...b, correspondance: corr } });
   }
   if (k === 'territoire') store.put('reglages', { ...r, id: 'general', territoire: el.value, usagesFeries: [] });
   if (k === 'usage-ferie') {
@@ -228,6 +266,18 @@ function planifierObligation(obligId, collabId) {
     absencesSur, estOuvre, heureDebut: r.heureDebut, heureFin: r.heureFin });
   ouvrirTache({ preset: { titre: c ? `${o.titre} — ${c.prenom}` : o.titre, cat: o.cat, oblig: o.id, collabs: c ? [c.id] : [], date: slot?.date ?? '', debut: slot?.debut ?? '', fin: slot?.fin ?? '' } });
   if (slot) toast(`Créneau proposé : ${fmtJour(slot.date)} à ${fmtHeure(slot.debut)}`);
+}
+
+// ---------- Outil back office ----------
+function appliquerSuggestionsBO() {
+  const b = reglagesBO();
+  const sugg = proposerCorrespondances(boEquipe(), equipe());
+  const corr = { ...b.correspondance };
+  let n = 0;
+  for (const s of sugg) if (s.amId && !corr[s.boId]) { corr[s.boId] = s.amId; n++; }
+  store.put('reglages', { ...store.reglages(), id: 'general', backoffice: { ...b, correspondance: corr } });
+  const aVerifier = sugg.filter(s => s.certitude === 'probable').length;
+  toast(`${n} correspondance(s) proposée(s)${aVerifier ? `, dont ${aVerifier} à vérifier` : ''}`);
 }
 
 // ---------- Rendez-vous importés de l'iPhone ----------

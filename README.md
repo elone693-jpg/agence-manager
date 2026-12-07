@@ -36,6 +36,21 @@ Le QR code contient la clé d'accès : ne pas le montrer. Il ouvre une adresse d
 
 **Dictée depuis la montre** : un Raccourci Apple (*Dicter le texte* puis *Obtenir le contenu de l'URL* en POST sur `https://api.github.com/repos/<compte>/<dépôt>/issues`, corps `{"title": "Dictée", "body": <texte>}`) dépose la phrase dans le dépôt. L'app la récupère à la synchro suivante, l'analyse puis ferme l'issue. Les étapes détaillées sont affichées dans Réglages.
 
+## Planification des moments managériaux
+
+Écran **Planifier** : pour un mois donné, une double écoute et un entretien mensuel sont proposés pour chaque collaborateur concerné, puis créés en un clic après ajustement éventuel (date, heure, retrait).
+
+Ordre de préférence : les N premiers jours ouvrés du mois (10 par défaut) sans back office, puis le reste du mois, puis les jours de back office en dernier recours. Jamais pendant une absence (journée ou demi-journée, absences demandées comprises), ni sur un rendez-vous du manager (tâches et rendez-vous importés de l'iPhone). Au plus N moments par jour (3 par défaut). La double écoute et l'entretien d'une même personne tombent des jours différents quand c'est possible. Un moment déjà prévu dans le mois n'est pas reproposé.
+
+**Replanification** : quand une absence (saisie ici ou dans le back office) tombe sur un moment prévu, il apparaît dans « À replanifier » (écran Planifier et Aujourd'hui), avec une autre date proposée et un bouton *Déplacer*.
+
+## Lien avec l'outil back office
+
+Réglages → **Outil back office** : AgenceManager lit en lecture seule le fichier `donnees.json` du dépôt privé `rotation-back-office-donnees` (la clé d'accès doit inclure ce dépôt, *Contents* en lecture).
+- **Absences** du back office, récurrences comprises (temps partiel…), reprises partout : présence, conflits, créneaux libres, planificateur. Elles se modifient dans l'outil back office.
+- **Jours de back office** : calculés par le moteur de rotation du back office lui-même (sa page publiée, relue chaque jour), exécuté dans un Worker isolé. Une règle de rotation modifiée là-bas est prise en compte sans rien changer ici. Repère « BO » dans la grille de présence.
+- **Correspondance des collaborateurs** : proposée automatiquement (prénom, nom, orthographe voisine signalée « à vérifier »), modifiable. Un collaborateur non relié n'apporte ni absence ni jour de back office.
+
 ## Agenda de l'iPhone (dans les deux sens)
 
 **App → Calendrier.** Option *Réglages → Agenda de l'iPhone → Publier mes tâches et absences*. À chaque synchronisation, si quelque chose a changé, l'app republie un fichier `.ics` dans un **gist secret** de votre compte (non listé, lisible seulement avec son adresse). L'iPhone s'abonne une fois à ce lien (bouton *S'abonner sur cet appareil*) : le calendrier « AgenceManager » apparaît alors dans Calendrier, sur le Mac et sur l'Apple Watch, mis à jour selon le réglage *Nouvelles données* d'iOS (15 min à 1 h). La clé d'accès doit avoir l'autorisation **Gists** en lecture et écriture. Noms en initiales par défaut, aucun motif d'absence, rendez-vous importés jamais renvoyés.
@@ -73,6 +88,7 @@ Publier une nouvelle version : changer `VERSION` dans `sw.js` et dans `js/app.js
 | Dossier | Contenu |
 |---|---|
 | `js/core/` | Logique sans interface, testée : dates, fuseau et jours fériés par territoire, récurrences et conflits, absences et présence, obligations, analyse des dictées, import de l'agenda iPhone, export .ics, stockage et fusion |
+| `js/bo/` | Exécution isolée (Worker) du moteur de rotation de l'outil back office |
 | `js/sync/` | Synchronisation GitHub (fichier de données, dictées et imports d'agenda, calendrier publié en gist secret) |
 | `js/ui/` | Interface : état partagé, formulaires, vues |
 | `tests/` | Tests Node (`node --test`) |
