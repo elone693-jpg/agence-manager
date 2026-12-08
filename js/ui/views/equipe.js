@@ -1,5 +1,5 @@
 import { esc, ICONES } from '../dom.js';
-import { ui, store, today, equipe, absences, nomCollab, serviceBO, boRelie } from '../ctx.js';
+import { ui, store, today, equipe, absences, nomCollab, serviceBO, boRelie, moi } from '../ctx.js';
 import { vide } from './commun.js';
 import { addDays, dow, fmtCourt, fmtJour, isWeekend, ferie } from '../../core/dates.js';
 import { absencesLe, actifLe, heuresFormation, initiales, nomComplet, presence, typeAbsence } from '../../core/equipe.js';
@@ -27,12 +27,13 @@ function grille() {
   const jours = [];
   for (let x = debut; jours.length < 15; x = addDays(x, 1)) if (!isWeekend(x)) jours.push(x);
   const fin = jours.at(-1);
-  const membres = equipe().filter(c => jours.some(x => actifLe(c, x)));
+  // Vous apparaissez en tête (même si votre fiche est inactive), sans compter dans l'effectif.
+  const membres = [...equipe().filter(c => c.id === moi()), ...equipe().filter(c => c.id !== moi() && jours.some(x => actifLe(c, x)))];
   const abs = absences();
   const seuil = store.reglages().seuilPresents ?? 0;
 
   const cellule = (c, x) => {
-    if (!actifLe(c, x)) return '<td class="faint">–</td>';
+    if (c.id !== moi() && !actifLe(c, x)) return '<td class="faint">–</td>';
     if (ferie(x)) return '<td class="we"></td>';
     const a = absencesLe(abs, x).find(z => z.collab === c.id && z.statut !== 'refusee');
     const serv = serviceBO(c.id, x);
@@ -53,7 +54,7 @@ function grille() {
     <div class="presence"><table>
       <thead><tr><th></th>${jours.map(x => `<th class="${x === d ? 'today' : ''}" title="${esc(fmtJour(x))}">${'LMMJV'[dow(x)]}<br><span style="color:var(--text)">${Number(x.slice(8))}</span></th>`).join('')}</tr></thead>
       <tbody>
-        ${membres.map(c => `<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="avatar" style="--c:${esc(c.couleur)};width:22px;height:22px;font-size:9px">${esc(initiales(c))}</span>${esc(nomComplet(c))}</span></td>${jours.map(x => cellule(c, x)).join('')}</tr>`).join('')}
+        ${membres.map(c => `<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="avatar" style="--c:${esc(c.couleur)};width:22px;height:22px;font-size:9px">${esc(initiales(c))}</span>${esc(nomComplet(c))}${c.id === moi() ? ' <span class="pill accent">vous</span>' : ''}</span></td>${jours.map(x => cellule(c, x)).join('')}</tr>`).join('')}
         <tr><td><b>Présents</b></td>${jours.map(x => { if (ferie(x)) return `<td class="we tiny" title="${esc(ferie(x))}">férié</td>`; const p = presence(equipe(), abs, x); return `<td class="tot${p.presents < seuil ? ' low' : ''}">${String(p.presents).replace('.', ',')}</td>`; }).join('')}</tr>
       </tbody></table></div>
     <div class="chips" style="margin-top:12px">${TYPES_ABSENCE.map(t => `<span class="pill"><span class="dot" style="--c:${esc(t.couleur)}"></span>${esc(t.nom)}</span>`).join('')}<span class="pill">Hachuré : demandée</span>${boRelie() ? '<span class="pill"><span class="bo-tag">BO</span> de back office</span>' : ''}</div>

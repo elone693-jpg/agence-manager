@@ -42,7 +42,9 @@ Le QR code contient la clé d'accès : ne pas le montrer. Il ouvre une adresse d
 
 Ordre de préférence : les N premiers jours ouvrés du mois (10 par défaut) sans back office, puis le reste du mois, puis les jours de back office en dernier recours. Jamais pendant une absence (journée ou demi-journée, absences demandées comprises), ni sur un rendez-vous du manager (tâches et rendez-vous importés de l'iPhone). Au plus N moments par jour (3 par défaut). La double écoute et l'entretien d'une même personne tombent des jours différents quand c'est possible. Un moment déjà prévu dans le mois n'est pas reproposé.
 
-**Replanification** : quand une absence (saisie ici ou dans le back office) tombe sur un moment prévu, il apparaît dans « À replanifier » (écran Planifier et Aujourd'hui), avec une autre date proposée et un bouton *Déplacer*.
+**Vos congés** : votre fiche (Réglages → Profil, détectée d'après un poste « directeur » ou « manager ») est le manager qui mène ces moments. Ses absences, journée ou demi-journée, bloquent les dates proposées, sont signalées en conflit dans le formulaire d'une tâche et écartent les créneaux proposés par « Planifier » dans Obligations. Elle apparaît en tête de la grille de présence sans compter dans l'effectif. Ajout rapide depuis l'écran Planifier (« + Ajouter un congé »).
+
+**Replanification** : quand une absence (d'un collaborateur, saisie ici ou dans le back office, ou la vôtre) tombe sur un moment prévu, il apparaît dans « À replanifier » (écran Planifier et Aujourd'hui), avec une autre date proposée et un bouton *Déplacer*.
 
 ## Lien avec l'outil back office
 

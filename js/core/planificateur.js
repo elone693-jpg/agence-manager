@@ -34,12 +34,13 @@ const plage = dates => (dates.length === 1 ? fmtCourt(dates[0]) : `${fmtCourt(da
  *   occupe(date) → [[debutMin, finMin]] (agenda du manager), moments(date) → nombre de moments déjà prévus,
  *   existant(collab, activite) → { id, date, debut } | null,
  *   joursPris(collab) → dates où ce collaborateur a déjà un moment (évitées si possible),
+ *   absenceManager(date) → portion | null : congés du manager, qui mène les moments,
  * }
  * → [{ collab, activite, statut: 'propose' | 'deja' | 'impossible', date, debut, fin, dansFenetre, notes }]
  */
 export function proposerMois(o) {
   const opt = { fenetre: 10, eviterBO: true, maxParJour: 3, heureDebut: '08:30', heureFin: '18:00', pauseDebut: '12:00', pauseFin: '13:30',
-    activites: ['de', 'em'], service: () => null, occupe: () => [], moments: () => 0, existant: () => null, depuis: `${o.mois}-01`, ...o };
+    activites: ['de', 'em'], service: () => null, absenceManager: () => null, occupe: () => [], moments: () => 0, existant: () => null, depuis: `${o.mois}-01`, ...o };
   const jours = joursOuvresDuMois(opt.mois, opt.estOuvre);
   const fenetre = new Set(jours.slice(0, opt.fenetre));
   const possibles = jours.filter(d => d >= opt.depuis);
@@ -78,11 +79,13 @@ export function proposerMois(o) {
     const paliers = opt.eviterBO
       ? [[true, false], [false, false], [true, true], [false, true]]
       : [[true, null], [false, null]];
-    const absents = [], enBO = [];
+    const absents = [], enBO = [], managerAbsent = [];
     for (const [enFenetre, avecBO] of paliers) {
       for (const d of possibles) {
         if (fenetre.has(d) !== enFenetre) continue;
         if (autreJourQueLautreActivite && joursDuCollab.has(d)) continue;
+        const absM = opt.absenceManager(d);
+        if (absM === 'journee') { if (enFenetre) managerAbsent.push(d); continue; }
         const abs = opt.absence(c.id, d);
         const bo = opt.service(c.id, d);
         if (abs === 'journee') { if (enFenetre) absents.push(d); continue; }
@@ -94,11 +97,14 @@ export function proposerMois(o) {
           const e = s + d0;
           if (chevauche(s, e, toMin(opt.pauseDebut), toMin(opt.pauseFin))) continue;
           if (abs && touche(abs, s, e)) continue;
+          if (absM && touche(absM, s, e)) continue;
           if (opt.eviterBO && avecBO !== true && bo && touche(bo, s, e)) continue;
           if (pris.some(([a, b]) => chevauche(s, e, a, b))) continue;
           const notes = [];
           const avant = absents.filter(x => x < d);
           if (avant.length) notes.push(`Absent(e) ${plage([...new Set(avant)].sort())} : date décalée`);
+          const vousAvant = managerAbsent.filter(x => x < d);
+          if (vousAvant.length) notes.push(`Vous êtes absent(e) ${plage([...new Set(vousAvant)].sort())}`);
           if (bo) notes.push('Jour de back office : aucun autre créneau');
           else if (enBO.some(x => x < d)) notes.push('Jours de back office évités');
           if (!enFenetre) notes.push('Hors début de mois');
@@ -118,14 +124,18 @@ export function proposerMois(o) {
 export function aReplanifier(taches, o) {
   const out = [];
   for (const t of taches) {
-    const abs = o.absence(t.collab, t.date);
-    if (!abs || !touche(abs, toMin(t.debut || '09:00'), toMin(t.fin || t.debut || '10:00'))) continue;
+    const s = toMin(t.debut || '09:00'), e = toMin(t.fin || t.debut || '10:00');
+    const absC = o.absence(t.collab, t.date), absM = o.absenceManager?.(t.date) ?? null;
+    const collabAbsent = absC && touche(absC, s, e), managerAbsentLa = absM && touche(absM, s, e);
+    if (!collabAbsent && !managerAbsentLa) continue;
+    const abs = collabAbsent ? absC : absM;
     const mois = t.date.slice(0, 7);
     const [p] = proposerMois({ ...o, mois, collabs: [{ id: t.collab }], activites: [t.activite], existant: () => null,
       // le moment à déplacer ne bloque plus son propre créneau
       occupe: d => o.occupe(d).filter(([a, b]) => !(d === t.date && a === toMin(t.debut) && b === toMin(t.fin))),
       moments: d => Math.max(0, o.moments(d) - (d === t.date ? 1 : 0)) });
-    out.push({ tache: t, raison: abs === 'journee' ? 'absent(e) toute la journée' : abs === 'matin' ? 'absent(e) le matin' : 'absent(e) l’après-midi',
+    const quand = abs === 'journee' ? 'toute la journée' : abs === 'matin' ? 'le matin' : 'l’après-midi';
+    out.push({ tache: t, raison: collabAbsent ? `absent(e) ${quand}` : `: vous êtes absent(e) ${quand}`, parManager: !collabAbsent,
       proposition: p?.statut === 'propose' ? { date: p.date, debut: p.debut, fin: p.fin, notes: p.notes } : null });
   }
   return out;
