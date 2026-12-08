@@ -2,7 +2,7 @@
 // selon la présence de chacun, à ajuster puis créer en un clic ; et moments à replanifier après une absence.
 
 import { esc, ICONES } from '../dom.js';
-import { ui, store, nomCollab, boRelie, bo, reglagesPlanif, collab } from '../ctx.js';
+import { ui, store, nomCollab, boRelie, bo, reglagesPlanif, collab, moi, absences, today } from '../ctx.js';
 import { propositions, replanifications, moisParDefaut, collabsAPlanifier, dependances } from '../planif.js';
 import { ACTIVITES } from '../../core/planificateur.js';
 import { fmtJour, fmtHeure, fmtMois, toMin, toHHMM } from '../../core/dates.js';
@@ -98,6 +98,7 @@ export function render() {
       <label class="field" style="width:120px"><span>Max. par jour</span><input type="number" min="1" max="8" value="${p.maxParJour}" data-change="planif-opt" data-o="maxParJour" data-num></label>
       <label class="check" ${boRelie() ? '' : 'title="Reliez d’abord l’outil back office dans Réglages"'}><input type="checkbox" data-change="planif-opt" data-o="eviterBO" ${p.eviterBO ? 'checked' : ''} ${boRelie() ? '' : 'disabled'}> Éviter les jours de back office</label>
     </div>
+    ${vosAbsences()}
     <p class="small muted" style="margin:10px 0 0">${boRelie()
       ? `Présences prises en compte : absences d’AgenceManager et du back office, jours de back office de chacun, votre agenda (tâches et rendez-vous de l’iPhone). ${esc(bo.message || '')}`
       : 'Présences prises en compte : absences saisies dans AgenceManager et votre agenda. <a href="#/reglages">Reliez l’outil back office</a> pour ajouter ses absences et les jours de back office.'}</p>
@@ -157,4 +158,16 @@ export function creer() {
 
 export function preference(champ, valeur) {
   store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), [champ]: valeur } });
+}
+
+// Vos congés à venir : les moments ne sont jamais placés dessus.
+function vosAbsences() {
+  const m = moi();
+  if (!m) return '<div class="alert info" style="margin-top:10px">Indiquez votre fiche dans <a href="#/reglages">Réglages → Profil</a> pour que vos congés soient pris en compte.</div>';
+  const a = absences().filter(x => x.collab === m && x.statut !== 'refusee' && (x.au || x.du) >= today()).sort((x, y) => x.du.localeCompare(y.du));
+  return `<div class="row small" style="margin-top:12px;gap:8px">
+    <b>Vos congés :</b>
+    ${a.length ? a.map(x => `<button class="chip" data-act="ouvrir-absence" data-id="${esc(x.id)}">${esc(fmtJour(x.du))}${x.au && x.au !== x.du ? ` → ${esc(fmtJour(x.au))}` : ''}${x.statut === 'demandee' ? ' · demandé' : ''}</button>`).join('') : '<span class="muted">aucun à venir</span>'}
+    <button class="btn small" data-act="nouvelle-absence" data-collab="${esc(m)}">+ Ajouter un congé</button>
+  </div>`;
 }

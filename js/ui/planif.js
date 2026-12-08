@@ -1,7 +1,7 @@
 // Branche le planificateur sur les données de l'app : absences (dont back office), jours de back office,
 // agenda du manager (tâches et rendez-vous de l'iPhone), moments déjà prévus.
 
-import { store, today, insts, absences, estOuvre, equipeActive, serviceBO, boRelie, reglagesPlanif, taches } from './ctx.js';
+import { store, today, insts, absences, estOuvre, equipeActive, serviceBO, boRelie, reglagesPlanif, taches, moi } from './ctx.js';
 import { proposerMois, aReplanifier, ACTIVITES } from '../core/planificateur.js';
 import { absencesLe } from '../core/equipe.js';
 import { addDays, toMin } from '../core/dates.js';
@@ -23,6 +23,8 @@ export function dependances() {
   return {
     estOuvre,
     absence: (c, d) => portionAbsence(abs, c, d),
+    // Vos congés : vous menez ces moments, ils ne peuvent pas avoir lieu sans vous.
+    absenceManager: d => (moi() ? portionAbsence(abs, moi(), d) : null),
     service: boRelie() ? (c, d) => serviceBO(c, d) : () => null,
     occupe: d => insts(d, d, { avecAgenda: true }).filter(i => i.debut && i.statut !== 'annule')
       .map(i => [toMin(i.debut), toMin(i.fin) ?? toMin(i.debut) + 60]),
@@ -42,7 +44,7 @@ export const existantDans = mois => (collab, actId) => {
 
 export const collabsAPlanifier = () => {
   const exclus = new Set(reglagesPlanif().exclus);
-  return equipeActive().filter(c => !exclus.has(c.id));
+  return equipeActive().filter(c => !exclus.has(c.id) && c.id !== moi());
 };
 
 export const moisParDefaut = () => {

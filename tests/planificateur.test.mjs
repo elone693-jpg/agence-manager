@@ -110,3 +110,22 @@ test('replanification : l’autre moment de la même personne garde son jour', (
   const r = aReplanifier(taches, base({ absence, depuis: '2026-12-07', joursPris: () => ['2026-12-07', '2026-12-08', '2026-12-09'] }));
   assert.equal(r[0].proposition.date, '2026-12-10');
 });
+
+test('congés du directeur : aucun moment pendant ses absences, demi-journée respectée', () => {
+  const absenceManager = d => (d >= '2026-12-01' && d <= '2026-12-08' ? 'journee' : d === '2026-12-09' ? 'matin' : null);
+  const r = proposerMois(base({ absenceManager }));
+  for (const p of r) {
+    assert.ok(p.date >= '2026-12-09', p.date);
+    if (p.date === '2026-12-09') assert.ok(toMin(p.debut) >= 13 * 60, p.debut);
+  }
+  assert.match(de(r, 'mireille').notes.join(), /Vous êtes absent\(e\) 1 déc\. → 8 déc\./);
+});
+
+test('replanification : des congés du directeur posés sur un moment prévu', () => {
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-10', debut: '09:00', fin: '09:45' }];
+  const r = aReplanifier(taches, base({ absenceManager: d => (d === '2026-12-10' ? 'journee' : null), depuis: '2026-12-07' }));
+  assert.equal(r.length, 1);
+  assert.equal(r[0].parManager, true);
+  assert.match(r[0].raison, /vous êtes absent/);
+  assert.notEqual(r[0].proposition.date, '2026-12-10');
+});

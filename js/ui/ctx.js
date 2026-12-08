@@ -79,7 +79,25 @@ const CAT_AGENDA = { id: '__agenda', nom: 'Agenda iPhone', couleur: '#8a919d', d
 export const cat = id => (id === '__agenda' ? CAT_AGENDA : store.categorie(id));
 export const collab = id => store.get('equipe', id);
 export const nomCollab = (id, court = false) => { const c = collab(id); return !c ? '?' : court ? `${c.prenom} ${c.nom?.[0] ?? ''}.` : nomComplet(c); };
-export const conflitsDe = t => (t.date ? conflits(t, insts(t.date, t.date, { avecAgenda: true }), absencesSur(t.date), equipe()) : []);
+// Le manager (vous) : réglé dans Réglages → Profil, sinon la seule fiche dont le poste est directeur/manager.
+export function moi() {
+  const id = store.reglages().moi;
+  if (id && store.get('equipe', id)) return id;
+  const dir = store.list('equipe').filter(c => /directeur|directrice|manager|responsable/i.test(c.poste ?? ''));
+  return dir.length === 1 ? dir[0].id : null;
+}
+
+// Conflits d'une tâche : chevauchements, collaborateurs absents, et vos propres absences.
+export const conflitsDe = t => {
+  if (!t.date) return [];
+  const abs = absencesSur(t.date);
+  const res = conflits(t, insts(t.date, t.date, { avecAgenda: true }), abs, equipe());
+  const m = moi();
+  if (m && !(t.collabs ?? []).includes(m) && conflits({ ...t, collabs: [m] }, [], abs, equipe()).length) {
+    res.push({ type: 'absence', texte: 'Vous êtes absent(e) à ce moment-là' });
+  }
+  return res;
+};
 
 // ---------- Création depuis une phrase (saisie ou dictée) ----------
 export function contexteAnalyse() {

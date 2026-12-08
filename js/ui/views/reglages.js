@@ -1,5 +1,5 @@
 import { esc } from '../dom.js';
-import { store, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe } from '../ctx.js';
+import { store, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
 import { proposerCorrespondances } from '../../core/backoffice.js';
 import { htmlBoutonsJumelage } from '../jumelage.js';
 import { TERRITOIRES, USAGES, territoireDuFuseau, feries, fmtJour } from '../../core/dates.js';
@@ -17,6 +17,8 @@ export function render() {
     <header><h2>Profil</h2></header>
     <div class="fields">
       <label class="field f-3"><span>Votre prénom</span><input type="text" value="${esc(r.prenom ?? '')}" data-change="reglage" data-k="prenom" placeholder="Fred"></label>
+      <label class="field f-6"><span>Votre fiche dans l’équipe (vos congés bloquent doubles écoutes et entretiens)</span><select data-change="reglage" data-k="moi">
+        <option value="">Aucune</option>${equipe().map(c => `<option value="${c.id}"${c.id === moi() ? ' selected' : ''}>${esc(`${c.prenom} ${c.nom ?? ''}`.trim())}${c.poste ? ` · ${esc(c.poste)}` : ''}</option>`).join('')}</select></label>
       <label class="field f-3"><span>Thème (cet appareil)</span><select data-change="theme">${['auto', 'clair', 'sombre'].map(t => `<option value="${t}"${t === theme ? ' selected' : ''}>${t === 'auto' ? 'Automatique' : t === 'clair' ? 'Clair' : 'Sombre'}</option>`).join('')}</select></label>
     </div>
   </section>

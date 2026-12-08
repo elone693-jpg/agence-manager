@@ -1,6 +1,6 @@
 // Point d'entrée : navigation, actions de l'interface, saisie/dictée, synchro automatique.
 
-import { store, ui, sauverUi, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe } from './ui/ctx.js';
+import { store, ui, sauverUi, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi } from './ui/ctx.js';
 import { $, esc, toast, ouvrirDialogue, confirmer, telecharger, ICONES } from './ui/dom.js';
 import { ouvrirTache, ouvrirAbsence, ouvrirCollab } from './ui/forms.js';
 import { basculerFait } from './ui/views/commun.js';
@@ -22,7 +22,7 @@ import { donneesExemple } from './ui/exemple.js';
 import { afficherCodeJumelage, scannerJumelage, traiterLienJumelage } from './ui/jumelage.js';
 import { typeAbsence } from './core/equipe.js';
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -262,7 +262,8 @@ function planifierObligation(obligId, collabId) {
   const c = collabId ? collab(collabId) : null;
   const r = store.reglages();
   const d = today();
-  const slot = creneauLibre({ depuis: addDays(d, 1), duree: o.duree ?? 60, collabs: c ? [c.id] : [], insts: insts(d, addDays(d, 45), { avecAgenda: true }),
+  // Votre présence compte aussi : vos congés écartent les jours proposés.
+  const slot = creneauLibre({ depuis: addDays(d, 1), duree: o.duree ?? 60, collabs: [...(c ? [c.id] : []), ...(moi() ? [moi()] : [])], insts: insts(d, addDays(d, 45), { avecAgenda: true }),
     absencesSur, estOuvre, heureDebut: r.heureDebut, heureFin: r.heureFin });
   ouvrirTache({ preset: { titre: c ? `${o.titre} — ${c.prenom}` : o.titre, cat: o.cat, oblig: o.id, collabs: c ? [c.id] : [], date: slot?.date ?? '', debut: slot?.debut ?? '', fin: slot?.fin ?? '' } });
   if (slot) toast(`Créneau proposé : ${fmtJour(slot.date)} à ${fmtHeure(slot.debut)}`);
