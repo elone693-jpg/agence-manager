@@ -220,4 +220,30 @@ test('durée d’un arrêt : prolongations enchaînées (week-end entre deux) cu
   assert.equal(dureeAbsenceContinue(abs, 'm', '2026-12-10', ouvre), 18, '7 → 24 déc.');
   assert.equal(dureeAbsenceContinue(abs, 'm', '2027-01-06', ouvre), 4);
   assert.equal(dureeAbsenceContinue(abs, 'm', '2026-12-28', ouvre), 0, 'télétravail : pas une absence');
+  // Limité aux arrêts : 3 semaines de congés payés ne comptent pas ; maladie puis maternité s'enchaînent.
+  const L = ['maladie', 'maternite'];
+  const abs2 = [
+    { collab: 'm', type: 'conges', du: '2026-12-01', au: '2026-12-21' },
+    { collab: 'm', type: 'maladie', du: '2027-02-01', au: '2027-02-12' },
+    { collab: 'm', type: 'maternite', du: '2027-02-15', au: '2027-06-04' },
+  ];
+  assert.equal(dureeAbsenceContinue(abs2, 'm', '2026-12-10', ouvre, L), 0);
+  assert.equal(dureeAbsenceContinue(abs2, 'm', '2027-02-03', ouvre, L), 124, '1er févr. → 4 juin');
+});
+
+test('obligation mensuelle abandonnée pour arrêt : « non dû » au lieu de « en retard »', () => {
+  const equipe = [{ id: 'm', prenom: 'M', nom: 'X', entree: '2015-01-01', actif: true }];
+  const ob = DEFAUT_OBLIGATIONS.filter(o => o.id === 'mensuel');
+  const taches = [
+    T('n', '2026-11-05', '14:30', '15:15', { oblig: 'mensuel', collabs: ['m'], statut: 'fait' }),
+    T('d', '2026-12-28', '14:30', '15:15', { oblig: 'mensuel', collabs: ['m'], statut: 'annule', nonDu: true }),
+  ];
+  const r = echeancier({ obligations: ob, taches, equipe, today: '2026-12-29' })[0];
+  assert.equal(r.etat, 'nondu');
+  assert.equal(r.echeance, '2027-01-28');
+  // Le mois suivant redevient dû normalement.
+  assert.equal(echeancier({ obligations: ob, taches, equipe, today: '2027-01-25' })[0].etat, 'aplanifier');
+  // Une simple annulation (sans arrêt) ne couvre pas la période : en retard.
+  const sansArret = taches.map(t => ({ ...t, nonDu: undefined }));
+  assert.equal(echeancier({ obligations: ob, taches: sansArret, equipe, today: '2026-12-29' })[0].etat, 'retard');
 });

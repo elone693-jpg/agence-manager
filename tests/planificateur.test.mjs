@@ -199,7 +199,7 @@ test('long arrêt sans date libre dans le mois : abandon proposé, pas de report
   const r = aReplanifier(taches, base({ absence, depuis: '2026-12-10', heures: { em: '14:30' }, seuilLongArret: 15, dureeAbsence: () => 42 }));
   assert.equal(r[0].proposition, null);
   assert.equal(r[0].abandon, true);
-  assert.match(r[0].raisonAbandon, /42 jours/);
+  assert.match(r[0].raisonAbandon, /Arrêt de 42 jours/);
 });
 
 test('absence plus courte que le seuil : report au mois suivant comme avant', () => {

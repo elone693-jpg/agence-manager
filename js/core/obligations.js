@@ -11,6 +11,7 @@ export const ETATS = {
   aplanifier: { nom: 'À planifier', ordre: 1 },
   planifie: { nom: 'Planifié', ordre: 2 },
   ajour: { nom: 'À jour', ordre: 3 },
+  nondu: { nom: 'Non dû (arrêt)', ordre: 4 },
 };
 
 export function echeancier({ obligations, taches, equipe, today }) {
@@ -23,7 +24,11 @@ export function echeancier({ obligations, taches, equipe, today }) {
     for (const c of cibles) {
       const liees = insts.filter(i => i.tache.oblig === o.id && (!c || i.tache.collabs?.includes(c.id)));
       const faites = liees.filter(i => i.statut === 'fait').map(i => i.tache.faitLe || i.date).sort();
-      const derniere = faites.at(-1) ?? null;
+      // Moment abandonné pour un long arrêt (maladie, maternité) : la période est couverte, sans être « réalisée ».
+      const nonDus = liees.filter(i => i.statut === 'annule' && i.tache.nonDu).map(i => i.date).sort();
+      const dernierNonDu = nonDus.at(-1) ?? null;
+      const derniere = [faites.at(-1), dernierNonDu].filter(Boolean).sort().at(-1) ?? null;
+      const parArret = !!dernierNonDu && derniere === dernierNonDu && !faites.includes(dernierNonDu);
       const prochaine = liees.filter(i => ['afaire', 'encours'].includes(i.statut) && i.date >= today).map(i => i.date).sort()[0] ?? null;
       // Sans historique, on ne peut pas affirmer un retard : l'obligation est « à planifier »
       // (sauf première échéance encore à venir après une embauche récente).
@@ -37,9 +42,9 @@ export function echeancier({ obligations, taches, equipe, today }) {
       if (prochaine) etat = 'planifie';
       else if (jours < 0) etat = 'retard';
       else if (jours <= (o.alerteJours ?? 15)) etat = 'aplanifier';
-      else etat = 'ajour';
+      else etat = parArret ? 'nondu' : 'ajour';
       rows.push({ obligation: o, collab: c, libelle: c ? `${o.titre} — ${nomComplet(c)}` : o.titre, derniere, prochaine, echeance, jours, etat,
-        horsDelai: !!prochaine && prochaine > echeance });
+        horsDelai: !!prochaine && prochaine > echeance, parArret });
     }
   }
   return rows.sort((a, b) => ETATS[a.etat].ordre - ETATS[b.etat].ordre || a.echeance.localeCompare(b.echeance));

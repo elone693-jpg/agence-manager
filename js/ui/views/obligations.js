@@ -5,7 +5,7 @@ import { fmtJour } from '../../core/dates.js';
 import { echeancier, ETATS } from '../../core/obligations.js';
 
 export const titre = () => 'Obligations';
-const TON = { retard: 'danger', aplanifier: 'warn', planifie: 'accent', ajour: 'ok' };
+const TON = { retard: 'danger', aplanifier: 'warn', planifie: 'accent', ajour: 'ok', nondu: '' };
 
 const periode = m => (m % 12 === 0 ? `${m / 12} an${m > 12 ? 's' : ''}` : `${m} mois`);
 
@@ -18,7 +18,7 @@ export function render() {
   const ligne = r => `<div class="item" style="cursor:default">
     <span class="dot" style="--c:${esc(cat(r.obligation.cat).couleur)}"></span>
     <div class="what"><div class="title">${esc(r.libelle)}</div>
-      <div class="meta">${r.derniere ? `Dernière : ${esc(fmtJour(r.derniere))} · ` : 'Jamais réalisée · '}Échéance : ${esc(fmtJour(r.echeance))}${r.prochaine ? ` · prévue le ${esc(fmtJour(r.prochaine))}${r.horsDelai ? ' (après l’échéance)' : ''}` : ''}</div></div>
+      <div class="meta">${r.derniere ? `${r.parArret ? 'Non dû (arrêt) le' : 'Dernière :'} ${esc(fmtJour(r.derniere))} · ` : 'Jamais réalisée · '}Échéance : ${esc(fmtJour(r.echeance))}${r.prochaine ? ` · prévue le ${esc(fmtJour(r.prochaine))}${r.horsDelai ? ' (après l’échéance)' : ''}` : ''}</div></div>
     <span class="pill ${TON[r.etat]}">${r.etat === 'retard' ? `${-r.jours} j de retard` : r.etat === 'aplanifier' ? (r.jours === 0 ? 'à faire' : `dans ${r.jours} j`) : ETATS[r.etat].nom}</span>
     ${r.etat === 'retard' || r.etat === 'aplanifier' || r.etat === 'ajour' ? `<button class="btn small${r.etat === 'ajour' ? ' ghost' : ''}" data-act="planifier-oblig" data-oblig="${esc(r.obligation.id)}" data-collab="${esc(r.collab?.id ?? '')}">Planifier</button>` : ''}
   </div>`;

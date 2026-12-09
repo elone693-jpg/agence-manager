@@ -178,7 +178,7 @@ export function aReplanifier(taches, o) {
     }
     const quand = abs === 'journee' ? 'toute la journée' : abs === 'matin' ? 'le matin' : 'l’après-midi';
     out.push({ tache: t, raison: collabAbsent ? `absent(e) ${quand}` : `: vous êtes absent(e) ${quand}`, parManager: !collabAbsent,
-      abandon, raisonAbandon: abandon ? `Absence de ${duree} jours : plus de date possible en ${fmtMois(mois)}` : '',
+      abandon, raisonAbandon: abandon ? `Arrêt de ${duree} jours : plus de date possible en ${fmtMois(mois)}` : '',
       proposition: p?.statut === 'propose'
         ? { date: p.date, debut: p.debut, fin: p.fin, notes: [...notesSuivant, ...p.notes], moisRattache, moisSuivant: p.date.slice(0, 7) !== mois }
         : null });
