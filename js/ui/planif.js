@@ -31,6 +31,8 @@ export function dependances() {
     moments: d => insts(d, d).filter(i => i.statut !== 'annule' && OBLIG_ACT[i.tache.oblig]).length,
     durees: { de: obligs.coaching?.duree ?? ACTIVITES.de.duree, em: obligs.mensuel?.duree ?? ACTIVITES.em.duree },
     fenetre: p.fenetre, eviterBO: p.eviterBO && boRelie(), maxParJour: p.maxParJour,
+    // Entretiens mensuels à heure fixe (14 h 30 par défaut) ; vide = heure libre.
+    heures: p.heureEM ? { em: p.heureEM } : {},
     heureDebut: r.heureDebut ?? '08:30', heureFin: r.heureFin ?? '18:00',
   };
 }

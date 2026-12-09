@@ -201,7 +201,7 @@ document.addEventListener('change', async e => {
     el.checked ? acts.add(el.dataset.a) : acts.delete(el.dataset.a);
     vPlanifier.preference('activites', ['de', 'em'].filter(a => acts.has(a)));
   }
-  if (k === 'planif-opt') vPlanifier.preference(el.dataset.o, el.type === 'checkbox' ? el.checked : Math.max(1, Number(el.value) || 1));
+  if (k === 'planif-opt') vPlanifier.preference(el.dataset.o, el.type === 'checkbox' ? el.checked : el.type === 'time' ? el.value : Math.max(1, Number(el.value) || 1));
   if (k === 'planif-exclu') {
     const ex = new Set(reglagesPlanif().exclus);
     el.checked ? ex.delete(el.dataset.id) : ex.add(el.dataset.id);
