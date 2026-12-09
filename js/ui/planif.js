@@ -35,7 +35,8 @@ export function dependances() {
     heures: p.heureEM ? { em: p.heureEM } : {},
     // Au-delà de ce nombre de jours d'absence continue, un moment qui ne tient plus dans son mois est abandonné.
     seuilLongArret: p.seuilLongArret,
-    dureeAbsence: (c, d) => dureeAbsenceContinue(abs, c, d, estOuvre),
+    // Seuls les arrêts comptent : de longs congés payés n'entraînent jamais l'abandon d'un moment.
+    dureeAbsence: (c, d) => dureeAbsenceContinue(abs, c, d, estOuvre, ['maladie', 'maternite']),
     heureDebut: r.heureDebut ?? '08:30', heureFin: r.heureFin ?? '18:00',
   };
 }

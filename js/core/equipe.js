@@ -9,7 +9,7 @@ import { addDays, diffDays } from './dates.js';
 
 export const nomComplet = c => `${c.prenom} ${c.nom}`.trim();
 export const initiales = c => `${c.prenom?.[0] ?? ''}${c.nom?.[0] ?? ''}`.toUpperCase();
-export const typeAbsence = id => TYPES_ABSENCE.find(t => t.id === id) ?? TYPES_ABSENCE.at(-2);
+export const typeAbsence = id => TYPES_ABSENCE.find(t => t.id === id) ?? TYPES_ABSENCE.find(t => t.id === 'autre');
 
 export const actifLe = (c, date) => c.actif !== false && (!c.entree || c.entree <= date) && (!c.sortie || c.sortie >= date);
 
@@ -52,9 +52,10 @@ export function heuresFormation(absences, collabId, annee) {
 // Durée en jours calendaires de l'absence continue d'un collaborateur qui couvre cette date (0 s'il est présent).
 // Les prolongations s'enchaînent : deux absences séparées seulement par des jours non ouvrés (week-end, férié)
 // forment un seul bloc, comme un arrêt maladie renouvelé le lundi.
-export function dureeAbsenceContinue(absences, collab, date, estOuvre) {
+// types : ne compter que ces types d'absence (ex. ['maladie', 'maternite']) ; par défaut toutes les absences.
+export function dureeAbsenceContinue(absences, collab, date, estOuvre, types = null) {
   const blocs = absences
-    .filter(a => a.collab === collab && a.du && a.statut !== 'refusee' && typeAbsence(a.type).absent)
+    .filter(a => a.collab === collab && a.du && a.statut !== 'refusee' && typeAbsence(a.type).absent && (!types || types.includes(a.type)))
     .map(a => [a.du, a.au || a.du]).sort((x, y) => x[0].localeCompare(y[0]));
   const fusion = [];
   for (const [du, au] of blocs) {

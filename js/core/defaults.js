@@ -18,6 +18,7 @@ export const TYPES_ABSENCE = [
   { id: 'rtt', nom: 'RTT', couleur: '#5bc0de', absent: true },
   { id: 'formation', nom: 'Formation', couleur: '#8b7cf6', absent: true },
   { id: 'maladie', nom: 'Maladie', couleur: '#e26d8c', absent: true },
+  { id: 'maternite', nom: 'Maternité / paternité', couleur: '#d98bb8', absent: true },
   { id: 'recup', nom: 'Récupération', couleur: '#e3a33b', absent: true },
   { id: 'autre', nom: 'Autre absence', couleur: '#8a8f98', absent: true },
   { id: 'tempspartiel', nom: 'Temps partiel', couleur: '#b07cc6', absent: true },

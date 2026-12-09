@@ -167,8 +167,8 @@ const ACTIONS = {
     // Long arrêt : le moment du mois est annulé (pas supprimé), avec le motif ; celui du mois suivant reste à planifier.
     const avant = store.get('taches', el.dataset.id);
     const motif = `Abandonné : ${el.dataset.motif}`;
-    store.patch('taches', avant.id, { statut: 'annule', notes: avant.notes ? `${avant.notes}\n${motif}` : motif });
-    toast('Moment abandonné', { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { statut: avant.statut, notes: avant.notes }) });
+    store.patch('taches', avant.id, { statut: 'annule', nonDu: true, notes: avant.notes ? `${avant.notes}\n${motif}` : motif });
+    toast('Moment abandonné', { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { statut: avant.statut, notes: avant.notes, nonDu: avant.nonDu }) });
   },
   'bo-suggestions': () => appliquerSuggestionsBO(),
   'jumeler-afficher': () => afficherCodeJumelage(),
