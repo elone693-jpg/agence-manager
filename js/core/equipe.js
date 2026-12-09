@@ -5,6 +5,7 @@
 //   Jamais de motif médical : le type « maladie » suffit.
 
 import { TYPES_ABSENCE } from './defaults.js';
+import { addDays, diffDays } from './dates.js';
 
 export const nomComplet = c => `${c.prenom} ${c.nom}`.trim();
 export const initiales = c => `${c.prenom?.[0] ?? ''}${c.nom?.[0] ?? ''}`.toUpperCase();
@@ -46,4 +47,25 @@ export function heuresFormation(absences, collabId, annee) {
     .filter(a => a.collab === collabId && a.type === 'formation' && a.statut !== 'refusee' && a.statut !== 'demandee')
     .filter(a => (a.du || '').startsWith(String(annee)))
     .reduce((s, a) => s + (Number(a.heures) || 0), 0);
+}
+
+// Durée en jours calendaires de l'absence continue d'un collaborateur qui couvre cette date (0 s'il est présent).
+// Les prolongations s'enchaînent : deux absences séparées seulement par des jours non ouvrés (week-end, férié)
+// forment un seul bloc, comme un arrêt maladie renouvelé le lundi.
+export function dureeAbsenceContinue(absences, collab, date, estOuvre) {
+  const blocs = absences
+    .filter(a => a.collab === collab && a.du && a.statut !== 'refusee' && typeAbsence(a.type).absent)
+    .map(a => [a.du, a.au || a.du]).sort((x, y) => x[0].localeCompare(y[0]));
+  const fusion = [];
+  for (const [du, au] of blocs) {
+    const der = fusion.at(-1);
+    let colle = false;
+    if (der) {
+      colle = du <= addDays(der[1], 1);
+      for (let d = addDays(der[1], 1); !colle && d < du && !estOuvre(d); d = addDays(d, 1)) if (addDays(d, 1) === du) colle = true;
+    }
+    if (colle) { if (au > der[1]) der[1] = au; } else fusion.push([du, au]);
+  }
+  const b = fusion.find(([du, au]) => du <= date && date <= au);
+  return b ? diffDays(b[0], b[1]) + 1 : 0;
 }

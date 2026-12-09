@@ -206,3 +206,18 @@ test('appareil neuf : ses valeurs par défaut n’écrasent pas les réglages sy
   assert.equal(fusion.reglages.general.territoire, 'guadeloupe');
   assert.equal(fusion.reglages.general.seuilPresents, 3);
 });
+
+import { dureeAbsenceContinue } from '../js/core/equipe.js';
+test('durée d’un arrêt : prolongations enchaînées (week-end entre deux) cumulées', () => {
+  const abs = [
+    { collab: 'm', type: 'maladie', du: '2026-12-07', au: '2026-12-11' },
+    { collab: 'm', type: 'maladie', du: '2026-12-14', au: '2026-12-24' },
+    { collab: 'm', type: 'conges', du: '2027-01-05', au: '2027-01-08' },
+    { collab: 'x', type: 'maladie', du: '2026-12-01', au: '2026-12-31' },
+    { collab: 'm', type: 'teletravail', du: '2026-12-25', au: '2026-12-31' },
+  ];
+  const ouvre = d => ![0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()) && d !== '2026-12-25';
+  assert.equal(dureeAbsenceContinue(abs, 'm', '2026-12-10', ouvre), 18, '7 → 24 déc.');
+  assert.equal(dureeAbsenceContinue(abs, 'm', '2027-01-06', ouvre), 4);
+  assert.equal(dureeAbsenceContinue(abs, 'm', '2026-12-28', ouvre), 0, 'télétravail : pas une absence');
+});

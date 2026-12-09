@@ -3,7 +3,7 @@
 
 import { store, today, insts, absences, estOuvre, equipeActive, serviceBO, boRelie, reglagesPlanif, taches, moi } from './ctx.js';
 import { proposerMois, aReplanifier, ACTIVITES } from '../core/planificateur.js';
-import { absencesLe } from '../core/equipe.js';
+import { absencesLe, dureeAbsenceContinue } from '../core/equipe.js';
 import { addDays, toMin } from '../core/dates.js';
 
 const OBLIG_ACT = Object.fromEntries(Object.values(ACTIVITES).map(a => [a.oblig, a.id]));
@@ -33,6 +33,9 @@ export function dependances() {
     fenetre: p.fenetre, eviterBO: p.eviterBO && boRelie(), maxParJour: p.maxParJour,
     // Entretiens mensuels à heure fixe (14 h 30 par défaut) ; vide = heure libre.
     heures: p.heureEM ? { em: p.heureEM } : {},
+    // Au-delà de ce nombre de jours d'absence continue, un moment qui ne tient plus dans son mois est abandonné.
+    seuilLongArret: p.seuilLongArret,
+    dureeAbsence: (c, d) => dureeAbsenceContinue(abs, c, d, estOuvre),
     heureDebut: r.heureDebut ?? '08:30', heureFin: r.heureFin ?? '18:00',
   };
 }
