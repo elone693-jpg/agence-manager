@@ -165,3 +165,30 @@ test('replanification au plus près : congés du directeur sur plusieurs jours, 
   assert.equal(r[0].proposition.date, '2026-12-24', 'jeudi 24 (2 jours après) plus proche que vendredi 18 (4 jours avant)');
   assert.equal(r[0].proposition.debut, '10:00', 'même heure que prévu si elle est libre');
 });
+
+test('replanification : rien de libre dans le mois → premiers jours du mois suivant', () => {
+  // Entretien du 28 déc., collaboratrice absente du 28 au 31 : report début janvier (le 1er est férié).
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-28' && d <= '2026-12-31' ? 'journee' : null);
+  const r = aReplanifier(taches, base({ absence, depuis: '2026-12-28', heures: { em: '14:30' } }));
+  const p = r[0].proposition;
+  assert.equal(p.date, '2027-01-04');
+  assert.equal(p.debut, '14:30');
+  assert.equal(p.moisRattache, '2026-12', 'reste l’entretien de décembre');
+  assert.match(p.notes.join(), /mois suivant/);
+});
+
+test('replanification vers le mois suivant : évite le jour du moment de janvier de la même personne', () => {
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-31', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'mireille' && d === '2026-12-31' ? 'journee' : null);
+  const r = aReplanifier(taches, base({ absence, depuis: '2026-12-31', heures: { em: '14:30' }, joursPris: () => ['2027-01-04'] }));
+  assert.equal(r[0].proposition.date, '2027-01-05');
+});
+
+test('replanification : un moment déjà rattaché garde son mois d’origine', () => {
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2027-01-04', debut: '14:30', fin: '15:15', moisRattache: '2026-12' }];
+  const absence = (c, d) => (c === 'mireille' && d === '2027-01-04' ? 'journee' : null);
+  const r = aReplanifier(taches, base({ absence, depuis: '2027-01-01', heures: { em: '14:30' } }));
+  assert.equal(r[0].proposition.date, '2027-01-05');
+  assert.equal(r[0].proposition.moisRattache, '2026-12');
+});

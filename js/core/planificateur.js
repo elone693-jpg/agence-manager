@@ -2,7 +2,7 @@
 // selon la présence des collaborateurs : de préférence en début de mois, jamais pendant une absence,
 // en évitant si possible les jours où le collaborateur est de back office, et sans chevaucher l'agenda du manager.
 
-import { addDays, toMin, toHHMM, fmtCourt } from './dates.js';
+import { addDays, toMin, toHHMM, fmtCourt, fmtMois } from './dates.js';
 
 export const ACTIVITES = {
   de: { id: 'de', titre: 'Double écoute', cat: 'coaching', oblig: 'coaching', duree: 60 },
@@ -140,7 +140,9 @@ export function proposerMois(o) {
 
 /**
  * Moments déjà planifiés qui tombent pendant une absence : propose la date libre la plus proche
- * dans le même mois (avant ou après, jamais avant « depuis »), à la même heure si possible.
+ * dans le même mois (avant ou après, jamais avant « depuis »), à la même heure si possible ;
+ * à défaut, les premiers jours du mois suivant (o.moisSuivant === false pour l'interdire).
+ * La proposition porte moisRattache : le mois auquel le moment compte.
  * taches : [{ id, collab, activite, date, debut, fin }] ; o : mêmes dépendances que proposerMois.
  * → [{ tache, raison, proposition: { date, debut, fin, notes } | null }]
  */
@@ -153,13 +155,26 @@ export function aReplanifier(taches, o) {
     if (!collabAbsent && !managerAbsentLa) continue;
     const abs = collabAbsent ? absC : absM;
     const mois = t.date.slice(0, 7);
-    const [p] = proposerMois({ ...o, mois, pres: t.date, heurePreferee: t.debut, collabs: [{ id: t.collab }], activites: [t.activite], existant: () => null,
+    // Mois auquel le moment appartient : il reste « l'entretien de décembre » même s'il a déjà glissé en janvier.
+    const moisRattache = t.moisRattache ?? mois;
+    const commun = { ...o, collabs: [{ id: t.collab }], activites: [t.activite], existant: () => null,
       // le moment à déplacer ne bloque plus son propre créneau
       occupe: d => o.occupe(d).filter(([a, b]) => !(d === t.date && a === toMin(t.debut) && b === toMin(t.fin))),
-      moments: d => Math.max(0, o.moments(d) - (d === t.date ? 1 : 0)) });
+      moments: d => Math.max(0, o.moments(d) - (d === t.date ? 1 : 0)) };
+    let [p] = proposerMois({ ...commun, mois, pres: t.date, heurePreferee: t.debut });
+    let notesSuivant = [];
+    if (p?.statut !== 'propose' && o.moisSuivant !== false) {
+      // Plus rien de libre ce mois-ci : premiers jours ouvrés du mois suivant (même préférences que la planification).
+      const suivant = addDays(`${mois}-28`, 7).slice(0, 7);
+      const depuis = o.depuis && o.depuis > `${suivant}-01` ? o.depuis : `${suivant}-01`;
+      [p] = proposerMois({ ...commun, mois: suivant, depuis, heurePreferee: t.debut });
+      notesSuivant = [`Reporté au mois suivant : plus de date libre en ${fmtMois(mois)}`];
+    }
     const quand = abs === 'journee' ? 'toute la journée' : abs === 'matin' ? 'le matin' : 'l’après-midi';
     out.push({ tache: t, raison: collabAbsent ? `absent(e) ${quand}` : `: vous êtes absent(e) ${quand}`, parManager: !collabAbsent,
-      proposition: p?.statut === 'propose' ? { date: p.date, debut: p.debut, fin: p.fin, notes: p.notes } : null });
+      proposition: p?.statut === 'propose'
+        ? { date: p.date, debut: p.debut, fin: p.fin, notes: [...notesSuivant, ...p.notes], moisRattache, moisSuivant: p.date.slice(0, 7) !== mois }
+        : null });
   }
   return out;
 }
