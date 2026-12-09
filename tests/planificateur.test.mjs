@@ -192,3 +192,36 @@ test('replanification : un moment déjà rattaché garde son mois d’origine', 
   assert.equal(r[0].proposition.date, '2027-01-05');
   assert.equal(r[0].proposition.moisRattache, '2026-12');
 });
+
+test('long arrêt sans date libre dans le mois : abandon proposé, pas de report', () => {
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-10' && d <= '2027-01-20' ? 'journee' : null);
+  const r = aReplanifier(taches, base({ absence, depuis: '2026-12-10', heures: { em: '14:30' }, seuilLongArret: 15, dureeAbsence: () => 42 }));
+  assert.equal(r[0].proposition, null);
+  assert.equal(r[0].abandon, true);
+  assert.match(r[0].raisonAbandon, /42 jours/);
+});
+
+test('absence plus courte que le seuil : report au mois suivant comme avant', () => {
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-28' && d <= '2026-12-31' ? 'journee' : null);
+  const r = aReplanifier(taches, base({ absence, depuis: '2026-12-28', heures: { em: '14:30' }, seuilLongArret: 15, dureeAbsence: () => 4 }));
+  assert.equal(r[0].abandon, false);
+  assert.equal(r[0].proposition.date, '2027-01-04');
+});
+
+test('long arrêt mais une date reste libre dans le mois : on la propose', () => {
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-15', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-14' && d <= '2027-01-15' ? 'journee' : null);
+  const r = aReplanifier(taches, base({ absence, depuis: '2026-12-09', heures: { em: '14:30' }, seuilLongArret: 15, dureeAbsence: () => 33 }));
+  assert.equal(r[0].abandon, false);
+  assert.equal(r[0].proposition.date, '2026-12-11');
+});
+
+test('longs congés du directeur : jamais d’abandon, report', () => {
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
+  const absenceManager = d => (d >= '2026-12-10' && d <= '2026-12-31' ? 'journee' : null);
+  const r = aReplanifier(taches, base({ absenceManager, depuis: '2026-12-10', heures: { em: '14:30' }, seuilLongArret: 15, dureeAbsence: () => 0 }));
+  assert.equal(r[0].abandon, false);
+  assert.equal(r[0].proposition.date, '2027-01-04');
+});

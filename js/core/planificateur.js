@@ -143,6 +143,8 @@ export function proposerMois(o) {
  * dans le même mois (avant ou après, jamais avant « depuis »), à la même heure si possible ;
  * à défaut, les premiers jours du mois suivant (o.moisSuivant === false pour l'interdire).
  * La proposition porte moisRattache : le mois auquel le moment compte.
+ * Long arrêt (o.dureeAbsence(collab, date) ≥ o.seuilLongArret jours) et plus de date dans le mois :
+ * pas de report, abandon: true (le moment de ce mois est perdu, celui du mois suivant reste à planifier).
  * taches : [{ id, collab, activite, date, debut, fin }] ; o : mêmes dépendances que proposerMois.
  * → [{ tache, raison, proposition: { date, debut, fin, notes } | null }]
  */
@@ -163,7 +165,11 @@ export function aReplanifier(taches, o) {
       moments: d => Math.max(0, o.moments(d) - (d === t.date ? 1 : 0)) };
     let [p] = proposerMois({ ...commun, mois, pres: t.date, heurePreferee: t.debut });
     let notesSuivant = [];
-    if (p?.statut !== 'propose' && o.moisSuivant !== false) {
+    // Long arrêt du collaborateur (maladie, maternité…) et plus rien dans le mois : le moment du mois est abandonné, pas reporté.
+    const duree = collabAbsent ? (o.dureeAbsence?.(t.collab, t.date) ?? 0) : 0;
+    const abandon = p?.statut !== 'propose' && !!o.seuilLongArret && duree >= o.seuilLongArret;
+    if (abandon) p = null;
+    else if (p?.statut !== 'propose' && o.moisSuivant !== false) {
       // Plus rien de libre ce mois-ci : premiers jours ouvrés du mois suivant (même préférences que la planification).
       const suivant = addDays(`${mois}-28`, 7).slice(0, 7);
       const depuis = o.depuis && o.depuis > `${suivant}-01` ? o.depuis : `${suivant}-01`;
@@ -172,6 +178,7 @@ export function aReplanifier(taches, o) {
     }
     const quand = abs === 'journee' ? 'toute la journée' : abs === 'matin' ? 'le matin' : 'l’après-midi';
     out.push({ tache: t, raison: collabAbsent ? `absent(e) ${quand}` : `: vous êtes absent(e) ${quand}`, parManager: !collabAbsent,
+      abandon, raisonAbandon: abandon ? `Absence de ${duree} jours : plus de date possible en ${fmtMois(mois)}` : '',
       proposition: p?.statut === 'propose'
         ? { date: p.date, debut: p.debut, fin: p.fin, notes: [...notesSuivant, ...p.notes], moisRattache, moisSuivant: p.date.slice(0, 7) !== mois }
         : null });

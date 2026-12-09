@@ -57,5 +57,5 @@ export const DEFAUT_REGLAGES = {
   usagesFeries: [],   // jours chômés d'usage cochés par l'agence
   // Lien avec l'outil « Rotation back office » et préférences du planificateur.
   backoffice: { actif: false, depot: 'elone693-jpg/rotation-back-office-donnees', page: 'https://elone693-jpg.github.io/rotation-back-office/', correspondance: {} },
-  planif: { fenetre: 10, eviterBO: true, maxParJour: 3, activites: ['de', 'em'], exclus: [], heureEM: '14:30' },
+  planif: { fenetre: 10, eviterBO: true, maxParJour: 3, activites: ['de', 'em'], exclus: [], heureEM: '14:30', seuilLongArret: 15 },
 };
