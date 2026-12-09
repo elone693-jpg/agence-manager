@@ -129,3 +129,39 @@ test('replanification : des congés du directeur posés sur un moment prévu', (
   assert.match(r[0].raison, /vous êtes absent/);
   assert.notEqual(r[0].proposition.date, '2026-12-10');
 });
+
+test('entretien mensuel fixé à 14 h 30 : un seul par jour à cette heure', () => {
+  const r = proposerMois(base({ heures: { em: '14:30' } }));
+  assert.equal(em(r, 'mireille').debut, '14:30');
+  assert.equal(em(r, 'mireille').fin, '15:15');
+  assert.equal(em(r, 'bastien').debut, '14:30');
+  assert.notEqual(em(r, 'mireille').date, em(r, 'bastien').date);
+  // La double écoute n'est pas concernée et ne gêne pas le créneau de 14 h 30.
+  assert.equal(de(r, 'bastien').debut, '08:30');
+});
+
+test('entretien à 14 h 30 : un jour où 14 h 30 est pris ou l’après-midi absent est sauté', () => {
+  const occupe = d => (d === '2026-12-01' ? [[toMin('14:00'), toMin('15:00')]] : []);
+  const absence = (c, d) => (d === '2026-12-02' ? 'apresmidi' : null);
+  const r = proposerMois(base({ heures: { em: '14:30' }, occupe, absence, activites: ['em'], collabs: [{ id: 'mireille', prenom: 'Mireille' }] }));
+  assert.equal(em(r, 'mireille').date, '2026-12-03');
+  assert.equal(em(r, 'mireille').debut, '14:30');
+});
+
+test('replanification au plus près : la date libre la plus proche, avant comme après', () => {
+  // Prévu le jeudi 17, absente le 17 seulement : le 16 et le 18 sont à 1 jour, le plus tôt l'emporte.
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-17', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'mireille' && d === '2026-12-17' ? 'journee' : null);
+  const r = aReplanifier(taches, base({ absence, depuis: '2026-12-09', heures: { em: '14:30' } }));
+  assert.equal(r[0].proposition.date, '2026-12-16');
+  assert.equal(r[0].proposition.debut, '14:30');
+  assert.match(r[0].proposition.notes.join(), /plus proche/);
+});
+
+test('replanification au plus près : congés du directeur sur plusieurs jours, hors début de mois', () => {
+  const taches = [{ id: 't1', collab: 'mireille', activite: 'de', date: '2026-12-22', debut: '10:00', fin: '11:00' }];
+  const absenceManager = d => (d >= '2026-12-21' && d <= '2026-12-23' ? 'journee' : null);
+  const r = aReplanifier(taches, base({ absenceManager, depuis: '2026-12-09' }));
+  assert.equal(r[0].proposition.date, '2026-12-24', 'jeudi 24 (2 jours après) plus proche que vendredi 18 (4 jours avant)');
+  assert.equal(r[0].proposition.debut, '10:00', 'même heure que prévu si elle est libre');
+});
