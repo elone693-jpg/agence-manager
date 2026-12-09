@@ -84,8 +84,9 @@ export function render() {
     <div class="list">${repl.map(r => `<div class="item" style="cursor:default;flex-wrap:wrap">
       <div class="what" style="min-width:200px"><div class="title">${esc(r.tache.titre)}</div>
         <div class="meta">Prévu ${esc(fmtJour(r.tache.date))} · ${esc(fmtHeure(r.tache.debut))} — ${esc(nomCollab(r.tache.collab, true))} ${esc(r.raison)}</div></div>
-      ${r.proposition ? `<button class="btn small primary" data-act="planif-deplacer" data-id="${esc(r.tache.id)}" data-date="${r.proposition.date}" data-debut="${r.proposition.debut}" data-fin="${r.proposition.fin}">Déplacer au ${esc(fmtJour(r.proposition.date))} · ${esc(fmtHeure(r.proposition.debut))}</button>`
-        : '<span class="pill danger">Aucune autre date libre ce mois-ci</span>'}
+      ${r.proposition ? `<button class="btn small primary" data-act="planif-deplacer" data-id="${esc(r.tache.id)}" data-date="${r.proposition.date}" data-debut="${r.proposition.debut}" data-fin="${r.proposition.fin}" data-rattache="${r.proposition.moisRattache}">Déplacer au ${esc(fmtJour(r.proposition.date))} · ${esc(fmtHeure(r.proposition.debut))}</button>`
+        : '<span class="pill danger">Aucune date libre ce mois-ci ni début du mois suivant</span>'}
+      ${r.proposition?.moisSuivant ? `<span class="pill warn">Reporté en ${esc(fmtMois(r.proposition.date))}, compte pour ${esc(fmtMois(r.proposition.moisRattache))}</span>` : ''}
       <button class="btn small" data-act="ouvrir-tache" data-id="${esc(r.tache.id)}" data-occ="">Ouvrir</button>
     </div>`).join('')}</div>
   </section>` : ''}
@@ -113,7 +114,7 @@ export function render() {
     <details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Collaborateurs concernés</summary>
       <div class="chips" style="margin-top:8px">${tous.map(c => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-change="planif-exclu" data-id="${c.id}" ${exclus.has(c.id) ? '' : 'checked'} style="accent-color:var(--accent)"> ${esc(c.prenom)} ${esc(c.nom ?? '')}</label>`).join('')}</div>
     </details>
-    <p class="tiny faint" style="margin:10px 0 0">Ordre de préférence : début de mois sans back office, puis reste du mois, puis jours de back office en dernier recours ; jamais pendant une absence ni sur un de vos rendez-vous. Les entretiens mensuels commencent tous à l’heure indiquée${p.heureEM ? ` (${esc(fmtHeure(p.heureEM))})` : ''} : un seul par jour, et un jour où cette heure est prise est sauté. Si une absence tombe ensuite sur un moment prévu, il est proposé à la date libre la plus proche, avant ou après, dans le même mois. La double écoute et l’entretien d’une même personne sont placés des jours différents quand c’est possible.</p>
+    <p class="tiny faint" style="margin:10px 0 0">Ordre de préférence : début de mois sans back office, puis reste du mois, puis jours de back office en dernier recours ; jamais pendant une absence ni sur un de vos rendez-vous. Les entretiens mensuels commencent tous à l’heure indiquée${p.heureEM ? ` (${esc(fmtHeure(p.heureEM))})` : ''} : un seul par jour, et un jour où cette heure est prise est sauté. Si une absence tombe ensuite sur un moment prévu, il est proposé à la date libre la plus proche, avant ou après, dans le même mois, ou à défaut en début de mois suivant (il compte alors toujours pour son mois d’origine). La double écoute et l’entretien d’une même personne sont placés des jours différents quand c’est possible.</p>
   </section>`;
 }
 

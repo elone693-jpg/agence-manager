@@ -40,7 +40,8 @@ export function dependances() {
 // Moment déjà prévu ce mois-là pour ce collaborateur (tâche liée à l'obligation, non annulée).
 export const existantDans = mois => (collab, actId) => {
   const oblig = ACTIVITES[actId].oblig;
-  const t = taches().find(x => x.oblig === oblig && x.statut !== 'annule' && (x.collabs ?? []).includes(collab) && (x.date ?? '').startsWith(mois));
+  // Un moment reporté au mois suivant compte toujours pour son mois d'origine (moisRattache).
+  const t = taches().find(x => x.oblig === oblig && x.statut !== 'annule' && (x.collabs ?? []).includes(collab) && (x.moisRattache ?? (x.date ?? '').slice(0, 7)) === mois);
   return t ? { id: t.id, date: t.date, debut: t.debut, fin: t.fin } : null;
 };
 
@@ -59,17 +60,18 @@ export function propositions(mois) {
   const p = reglagesPlanif();
   if (mois < today().slice(0, 7)) return [];
   const depuis = mois === today().slice(0, 7) ? addDays(today(), 1) : `${mois}-01`;
-  return proposerMois({ ...dependances(), mois, collabs: collabsAPlanifier(), activites: p.activites, existant: existantDans(mois), depuis });
+  return proposerMois({ ...dependances(), mois, collabs: collabsAPlanifier(), activites: p.activites, existant: existantDans(mois), depuis, joursPris });
 }
+
+// Jours où ce collaborateur a déjà un moment (double écoute ou entretien) : on évite d'y en ajouter un autre.
+const joursPris = c => taches().filter(t => OBLIG_ACT[t.oblig] && t.statut !== 'annule' && (t.collabs ?? []).includes(c) && t.date).map(t => t.date);
 
 // Moments à venir (90 jours) qui tombent désormais pendant une absence, avec une autre date proposée.
 export function replanifications() {
   const d = today(), fin = addDays(d, 90);
   const liste = taches()
     .filter(t => OBLIG_ACT[t.oblig] && t.statut === 'afaire' && !t.rec && t.date > d && t.date <= fin && t.debut && t.collabs?.length)
-    .map(t => ({ id: t.id, collab: t.collabs[0], activite: OBLIG_ACT[t.oblig], date: t.date, debut: t.debut, fin: t.fin || t.debut, titre: t.titre }));
+    .map(t => ({ id: t.id, collab: t.collabs[0], activite: OBLIG_ACT[t.oblig], date: t.date, debut: t.debut, fin: t.fin || t.debut, titre: t.titre, moisRattache: t.moisRattache }));
   if (!liste.length) return [];
-  // L'autre moment de la même personne garde son jour : on évite d'y ajouter celui-ci.
-  const joursPris = c => taches().filter(t => OBLIG_ACT[t.oblig] && t.statut !== 'annule' && (t.collabs ?? []).includes(c) && t.date).map(t => t.date);
   return aReplanifier(liste, { ...dependances(), joursPris, depuis: addDays(d, 1) });
 }
