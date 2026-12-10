@@ -7,6 +7,7 @@ import { TYPES_ABSENCE } from '../core/defaults.js';
 import { fmtLong, toMin, toHHMM } from '../core/dates.js';
 import { buildIcs } from '../core/ics.js';
 import { nomComplet } from '../core/equipe.js';
+import { AVATARS, teinteCollab } from './palette.js';
 
 const opts = (list, val) => list.map(o => `<option value="${esc(o.id)}"${o.id === val ? ' selected' : ''}>${esc(o.nom)}</option>`).join('');
 const PORTIONS = [{ id: 'journee', nom: 'Journée' }, { id: 'matin', nom: 'Matin' }, { id: 'apresmidi', nom: 'Après-midi' }];
@@ -42,7 +43,7 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
         <label class="field f-2"><span>Priorité</span><select name="prio">${opts(PRIOS, t.prio)}</select></label>
       </div>
       <div class="stack"><span class="small muted" style="font-weight:600">Collaborateurs concernés</span>
-        <div class="chips" id="t-collabs">${equipeActive().map(c => `<button type="button" class="chip" data-collab="${c.id}" aria-pressed="${t.collabs?.includes(c.id)}"><span class="dot" style="--c:${esc(c.couleur)}"></span>${esc(nomComplet(c))}</button>`).join('') || '<span class="small faint">Ajoutez votre équipe dans l’onglet Équipe.</span>'}</div>
+        <div class="chips" id="t-collabs">${equipeActive().map(c => `<button type="button" class="chip" data-collab="${c.id}" aria-pressed="${t.collabs?.includes(c.id)}"><span class="dot" style="--c:${esc(teinteCollab(c.couleur))}"></span>${esc(nomComplet(c))}</button>`).join('') || '<span class="small faint">Ajoutez votre équipe dans l’onglet Équipe.</span>'}</div>
       </div>
       <div class="fields">
         <label class="field f-2"><span>Statut</span><select name="statut">${opts(STATUTS, t.statut)}</select></label>
@@ -193,7 +194,7 @@ export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
 }
 
 // ---------- Collaborateur ----------
-const COULEURS = ['#4d57d1', '#2fb38a', '#e3a33b', '#e26d8c', '#8b7cf6', '#4a9fe8', '#d9603b', '#3aa6a0', '#9a6dd7', '#6b8e23'];
+const COULEURS = AVATARS; // charte : fonds d'avatar sous texte blanc
 export function ouvrirCollab({ id = null } = {}) {
   const existant = id ? store.get('equipe', id) : null;
   const c = existant ?? { prenom: '', nom: '', poste: '', entree: '', actif: true, dda: true, couleur: COULEURS[equipe().length % COULEURS.length] };
@@ -205,7 +206,7 @@ export function ouvrirCollab({ id = null } = {}) {
         <label class="field f-3"><span>Prénom</span><input type="text" name="prenom" value="${esc(c.prenom)}" required autofocus></label>
         <label class="field f-3"><span>Nom</span><input type="text" name="nom" value="${esc(c.nom)}"></label>
         <label class="field f-4"><span>Poste</span><input type="text" name="poste" value="${esc(c.poste)}" placeholder="Conseiller, chargé de clientèle…"></label>
-        <label class="field f-2"><span>Couleur</span><input type="color" name="couleur" value="${esc(c.couleur)}" style="width:100%;height:40px;border:1px solid var(--border);border-radius:8px;background:none"></label>
+        <label class="field f-2"><span>Couleur</span><input type="color" name="couleur" value="${esc(teinteCollab(c.couleur))}" style="width:100%"></label>
         <label class="field f-3"><span>Date d’entrée</span><input type="date" name="entree" value="${esc(c.entree)}"></label>
         <label class="field f-3"><span>Date de sortie</span><input type="date" name="sortie" value="${esc(c.sortie ?? '')}"></label>
       </div>

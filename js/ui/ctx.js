@@ -10,6 +10,7 @@ import { DEFAUT_REGLAGES, DEFAUT_OBLIGATIONS } from '../core/defaults.js';
 import { joursAbsenceBO, absencesPourAM, servicesBO, serviceDe, donneesBO } from '../core/backoffice.js';
 import { estImportAgenda, lireImport, planImport, instancesRdv } from '../core/agendaIphone.js';
 import { buildIcs } from '../core/ics.js';
+import { teinteCategorie } from './palette.js';
 
 const CLE_DONNEES = 'am:donnees';
 const CLE_SYNC = 'am:sync';
@@ -75,8 +76,11 @@ export const insts = (from, to, { avecAgenda = false } = {}) => {
 };
 export const absencesSur = d => absencesLe(absences(), d);
 export const estOuvre = d => isOuvre(d);
-const CAT_AGENDA = { id: '__agenda', nom: 'Agenda iPhone', couleur: '#8a919d', duree: 60 };
-export const cat = id => (id === '__agenda' ? CAT_AGENDA : store.categorie(id));
+const CAT_AGENDA = { id: '__agenda', nom: 'Agenda iPhone', couleur: '#7C949A', duree: 60 };
+// Couleurs à l'affichage : palette des séries de la charte (les données ne sont pas modifiées).
+const teinte = c => ({ ...c, couleur: teinteCategorie(c.couleur) });
+export const cat = id => (id === '__agenda' ? CAT_AGENDA : teinte(store.categorie(id)));
+export const categories = () => store.categories().map(teinte);
 export const collab = id => store.get('equipe', id);
 export const nomCollab = (id, court = false) => { const c = collab(id); return !c ? '?' : court ? `${c.prenom} ${c.nom?.[0] ?? ''}.` : nomComplet(c); };
 // Le manager (vous) : réglé dans Réglages → Profil, sinon la seule fiche dont le poste est directeur/manager.

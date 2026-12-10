@@ -4,6 +4,7 @@ import { vide } from './commun.js';
 import { addDays, dow, fmtCourt, fmtJour, isWeekend, ferie } from '../../core/dates.js';
 import { absencesLe, actifLe, heuresFormation, initiales, nomComplet, presence, typeAbsence } from '../../core/equipe.js';
 import { TYPES_ABSENCE } from '../../core/defaults.js';
+import { teinteCollab } from '../palette.js';
 
 export const titre = () => 'Équipe';
 
@@ -54,7 +55,7 @@ function grille() {
     <div class="presence"><table>
       <thead><tr><th></th>${jours.map(x => `<th class="${x === d ? 'today' : ''}" title="${esc(fmtJour(x))}">${'LMMJV'[dow(x)]}<br><span style="color:var(--text)">${Number(x.slice(8))}</span></th>`).join('')}</tr></thead>
       <tbody>
-        ${membres.map(c => `<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="avatar" style="--c:${esc(c.couleur)};width:22px;height:22px;font-size:9px">${esc(initiales(c))}</span>${esc(nomComplet(c))}${c.id === moi() ? ' <span class="pill accent">vous</span>' : ''}</span></td>${jours.map(x => cellule(c, x)).join('')}</tr>`).join('')}
+        ${membres.map(c => `<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="avatar" style="--c:${esc(teinteCollab(c.couleur))};width:22px;height:22px;font-size:9px">${esc(initiales(c))}</span>${esc(nomComplet(c))}${c.id === moi() ? ' <span class="pill accent">vous</span>' : ''}</span></td>${jours.map(x => cellule(c, x)).join('')}</tr>`).join('')}
         <tr><td><b>Présents</b></td>${jours.map(x => { if (ferie(x)) return `<td class="we tiny" title="${esc(ferie(x))}">férié</td>`; const p = presence(equipe(), abs, x); return `<td class="tot${p.presents < seuil ? ' low' : ''}">${String(p.presents).replace('.', ',')}</td>`; }).join('')}</tr>
       </tbody></table></div>
     <div class="chips" style="margin-top:12px">${TYPES_ABSENCE.map(t => `<span class="pill"><span class="dot" style="--c:${esc(t.couleur)}"></span>${esc(t.nom)}</span>`).join('')}<span class="pill">Hachuré : demandée</span>${boRelie() ? '<span class="pill"><span class="bo-tag">BO</span> de back office</span>' : ''}</div>
@@ -68,7 +69,7 @@ function membres() {
   return `<div class="grid cols-3">${equipe().map(c => {
     const h = heuresFormation(absences(), c.id, annee);
     return `<section class="card" data-act="ouvrir-collab" data-id="${c.id}" style="cursor:pointer;${c.actif === false ? 'opacity:.55' : ''}">
-      <div class="row" style="flex-wrap:nowrap"><span class="avatar" style="--c:${esc(c.couleur)}">${esc(initiales(c))}</span>
+      <div class="row" style="flex-wrap:nowrap"><span class="avatar" style="--c:${esc(teinteCollab(c.couleur))}">${esc(initiales(c))}</span>
         <div style="min-width:0"><b>${esc(nomComplet(c))}</b><div class="small muted">${esc(c.poste || '—')}${c.actif === false ? ' · inactif' : ''}</div></div></div>
       <div class="small muted" style="margin-top:10px">Entrée : ${c.entree ? esc(fmtJour(c.entree)) : '<span class="pill warn">à renseigner</span>'}</div>
       ${c.dda ? `<div style="margin-top:8px"><div class="row small"><span>Formation DDA ${annee}</span><span class="spacer"></span><b>${String(h).replace('.', ',')} h</b><span class="muted">/ ${objectif} h</span></div>

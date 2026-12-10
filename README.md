@@ -16,6 +16,10 @@ Ce dépôt public ne contient que le code. Les données sont dans un dépôt pri
 - **Saisie en langage naturel** (champ du haut ou bouton + sur iPhone), avec aperçu avant validation : « Double écoute avec Marc mardi 14 h », « Carla en congés du 2 au 6 novembre », « Rappelle-moi de valider les visas », « Mémo : … ».
 - **Export Calendrier** (.ics) pour l'app Calendrier de l'iPhone, du Mac et de la montre.
 
+## Apparence
+
+Bandeau turquoise, onglets en pastilles, police Nunito Sans, mode sombre turquoise nuit, d'après la charte de l'outil « Suivi des affaires » ([`docs/charte-design.md`](docs/charte-design.md) ; choix propres à cette app dans [`docs/decisions-design.md`](docs/decisions-design.md)). Les objectifs du mois s'affichent en 3D sur Aujourd'hui (Three.js chargé à la demande, version à plat hors ligne) et une célébration salue un objectif atteint par une action de l'utilisateur. Animations coupées si l'appareil demande moins de mouvement.
+
 ## Analyse des dictées
 
 Entièrement locale (`js/core/voix.js`) : aucun texte n'est envoyé à un service d'IA. Ce qui n'est pas certain n'est jamais deviné et part dans **À valider** : prénom porté par deux personnes, personne hors équipe, date récemment passée. Un clic sur le bon collaborateur suffit ensuite.
@@ -94,3 +98,4 @@ Publier une nouvelle version : changer `VERSION` dans `sw.js` et dans `js/app.js
 | `js/sync/` | Synchronisation GitHub (fichier de données, dictées et imports d'agenda, calendrier publié en gist secret) |
 | `js/ui/` | Interface : état partagé, formulaires, vues |
 | `tests/` | Tests Node (`node --test`) |
+| `docs/` | Charte de design et décisions d'application |
