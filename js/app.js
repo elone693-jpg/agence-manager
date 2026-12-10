@@ -25,7 +25,7 @@ import { animerVue, chiffres, celebrer } from './ui/anime.js';
 import { Stage } from './ui/stage.js';
 import { etatObjectifs, franchis } from './core/objectifs.js';
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -171,8 +171,17 @@ const ACTIONS = {
   },
   'planif-deplacer': el => {
     const avant = store.get('taches', el.dataset.id);
-    store.patch('taches', el.dataset.id, { date: el.dataset.date, debut: el.dataset.debut, fin: el.dataset.fin });
-    toast(`Déplacé au ${fmtJour(el.dataset.date)} à ${fmtHeure(el.dataset.debut)}`, { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { date: avant.date, debut: avant.debut, fin: avant.fin }) });
+    // moisRattache : un entretien de décembre reporté en janvier reste celui de décembre (janvier garde le sien à planifier).
+    const rattache = el.dataset.rattache && el.dataset.rattache !== el.dataset.date.slice(0, 7) ? el.dataset.rattache : undefined;
+    store.patch('taches', el.dataset.id, { date: el.dataset.date, debut: el.dataset.debut, fin: el.dataset.fin, moisRattache: rattache });
+    toast(`Déplacé au ${fmtJour(el.dataset.date)} à ${fmtHeure(el.dataset.debut)}`, { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { date: avant.date, debut: avant.debut, fin: avant.fin, moisRattache: avant.moisRattache }) });
+  },
+  'planif-abandonner': el => {
+    // Long arrêt : le moment du mois est annulé (pas supprimé), avec le motif ; celui du mois suivant reste à planifier.
+    const avant = store.get('taches', el.dataset.id);
+    const motif = `Abandonné : ${el.dataset.motif}`;
+    store.patch('taches', avant.id, { statut: 'annule', nonDu: true, notes: avant.notes ? `${avant.notes}\n${motif}` : motif });
+    toast('Moment abandonné', { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { statut: avant.statut, notes: avant.notes, nonDu: avant.nonDu }) });
   },
   'bo-suggestions': () => appliquerSuggestionsBO(),
   'jumeler-afficher': () => afficherCodeJumelage(),
@@ -214,7 +223,7 @@ document.addEventListener('change', async e => {
     el.checked ? acts.add(el.dataset.a) : acts.delete(el.dataset.a);
     vPlanifier.preference('activites', ['de', 'em'].filter(a => acts.has(a)));
   }
-  if (k === 'planif-opt') vPlanifier.preference(el.dataset.o, el.type === 'checkbox' ? el.checked : Math.max(1, Number(el.value) || 1));
+  if (k === 'planif-opt') vPlanifier.preference(el.dataset.o, el.type === 'checkbox' ? el.checked : el.type === 'time' ? el.value : Math.max(1, Number(el.value) || 1));
   if (k === 'planif-exclu') {
     const ex = new Set(reglagesPlanif().exclus);
     el.checked ? ex.delete(el.dataset.id) : ex.add(el.dataset.id);

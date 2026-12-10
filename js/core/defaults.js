@@ -19,6 +19,7 @@ export const TYPES_ABSENCE = [
   { id: 'rtt', nom: 'RTT', couleur: '#009CAC', absent: true },
   { id: 'formation', nom: 'Formation', couleur: '#8C6BB1', absent: true },
   { id: 'maladie', nom: 'Maladie', couleur: '#F29A38', absent: true },
+  { id: 'maternite', nom: 'Maternité / paternité', couleur: '#B9A3D6', absent: true },
   { id: 'recup', nom: 'Récupération', couleur: '#7FC9D1', absent: true },
   { id: 'autre', nom: 'Autre absence', couleur: '#5F7781', absent: true },
   { id: 'tempspartiel', nom: 'Temps partiel', couleur: '#A9B9BE', absent: true },
@@ -58,5 +59,5 @@ export const DEFAUT_REGLAGES = {
   usagesFeries: [],   // jours chômés d'usage cochés par l'agence
   // Lien avec l'outil « Rotation back office » et préférences du planificateur.
   backoffice: { actif: false, depot: 'elone693-jpg/rotation-back-office-donnees', page: 'https://elone693-jpg.github.io/rotation-back-office/', correspondance: {} },
-  planif: { fenetre: 10, eviterBO: true, maxParJour: 3, activites: ['de', 'em'], exclus: [] },
+  planif: { fenetre: 10, eviterBO: true, maxParJour: 3, activites: ['de', 'em'], exclus: [], heureEM: '14:30', seuilLongArret: 15 },
 };
