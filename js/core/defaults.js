@@ -1,27 +1,28 @@
 // Valeurs de départ, toutes modifiables dans Réglages.
 
 export const DEFAUT_CATEGORIES = [
-  { id: 'coaching', nom: 'Double écoute / Coaching', couleur: '#8b7cf6', duree: 60, objectifMois: 12,
+  { id: 'coaching', nom: 'Double écoute / Coaching', couleur: '#009CAC', duree: 60, objectifMois: 12,
     mots: ['double ecoute', 'coaching', 'ecoute', 'accompagnement terrain'] },
-  { id: 'entretien', nom: 'Entretiens collaborateurs', couleur: '#2fb38a', duree: 60, objectifMois: 8,
+  { id: 'entretien', nom: 'Entretiens collaborateurs', couleur: '#2B5C8A', duree: 60, objectifMois: 8,
     mots: ['entretien', 'one to one', '1:1', '1 to 1', 'point individuel', 'bilan', 'eae', 'parcours professionnel'] },
-  { id: 'admin', nom: 'Admin & conformité', couleur: '#e3a33b', duree: 30, objectifMois: 8,
+  { id: 'admin', nom: 'Admin & conformité', couleur: '#F29A38', duree: 30, objectifMois: 8,
     mots: ['reporting', 'visa', 'conformite', 'admin', 'controle', 'dossier', 'validation', 'valider', 'tableau de bord'] },
-  { id: 'revision', nom: 'Révision technique', couleur: '#e26d8c', duree: 120, objectifMois: 4,
+  { id: 'revision', nom: 'Révision technique', couleur: '#8C6BB1', duree: 120, objectifMois: 4,
     mots: ['revision', 'technique', 'produit', 'tarif', 'garanties'] },
-  { id: 'reunion', nom: 'Réunions', couleur: '#4a9fe8', duree: 60, objectifMois: 0,
+  { id: 'reunion', nom: 'Réunions', couleur: '#4DAF7C', duree: 60, objectifMois: 0,
     mots: ['reunion', 'debrief', 'brief', 'point equipe', 'comite', 'seminaire'] },
 ];
 
 export const TYPES_ABSENCE = [
-  { id: 'conges', nom: 'Congés payés', couleur: '#4a9fe8', absent: true },
-  { id: 'rtt', nom: 'RTT', couleur: '#5bc0de', absent: true },
-  { id: 'formation', nom: 'Formation', couleur: '#8b7cf6', absent: true },
-  { id: 'maladie', nom: 'Maladie', couleur: '#e26d8c', absent: true },
-  { id: 'recup', nom: 'Récupération', couleur: '#e3a33b', absent: true },
-  { id: 'autre', nom: 'Autre absence', couleur: '#8a8f98', absent: true },
-  { id: 'tempspartiel', nom: 'Temps partiel', couleur: '#b07cc6', absent: true },
-  { id: 'teletravail', nom: 'Télétravail', couleur: '#2fb38a', absent: false },
+  // Couleurs de la charte (séries et turquoises) ; aucune ne reprend le rouge réservé.
+  { id: 'conges', nom: 'Congés payés', couleur: '#2B5C8A', absent: true },
+  { id: 'rtt', nom: 'RTT', couleur: '#009CAC', absent: true },
+  { id: 'formation', nom: 'Formation', couleur: '#8C6BB1', absent: true },
+  { id: 'maladie', nom: 'Maladie', couleur: '#F29A38', absent: true },
+  { id: 'recup', nom: 'Récupération', couleur: '#7FC9D1', absent: true },
+  { id: 'autre', nom: 'Autre absence', couleur: '#5F7781', absent: true },
+  { id: 'tempspartiel', nom: 'Temps partiel', couleur: '#A9B9BE', absent: true },
+  { id: 'teletravail', nom: 'Télétravail', couleur: '#4DAF7C', absent: false },
 ];
 
 // Obligations managériales récurrentes. « parCollab » : une échéance par collaborateur concerné.

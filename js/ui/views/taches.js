@@ -1,5 +1,5 @@
 import { esc } from '../dom.js';
-import { ui, store, today, insts, taches, nomCollab } from '../ctx.js';
+import { ui, today, insts, taches, nomCollab, categories } from '../ctx.js';
 import { ligneInst, vide } from './commun.js';
 import { addDays, fmtJour } from '../../core/dates.js';
 import { aPlanifier, enRetard } from '../../core/agenda.js';
@@ -53,6 +53,6 @@ export function render() {
     <input type="search" placeholder="Rechercher…" value="${esc(ui.rechercheTaches)}" data-input="recherche-taches" style="max-width:220px" aria-label="Rechercher une tâche">
     <button class="btn primary" data-act="nouvelle-tache" data-date="">+ Tâche</button>
   </div>
-  <div class="chips" style="margin-bottom:12px">${store.categories().map(c => `<button class="chip" data-act="filtre-cat" data-cat="${esc(c.id)}" aria-pressed="${cats.includes(c.id)}"><span class="dot" style="--c:${esc(c.couleur)}"></span>${esc(c.nom)}</button>`).join('')}</div>
+  <div class="chips" style="margin-bottom:12px">${categories().map(c => `<button class="chip" data-act="filtre-cat" data-cat="${esc(c.id)}" aria-pressed="${cats.includes(c.id)}"><span class="dot" style="--c:${esc(c.couleur)}"></span>${esc(c.nom)}</button>`).join('')}</div>
   <section class="card">${corps}</section>`;
 }

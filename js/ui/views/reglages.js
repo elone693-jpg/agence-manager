@@ -1,5 +1,5 @@
 import { esc } from '../dom.js';
-import { store, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
+import { store, categories, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
 import { proposerCorrespondances } from '../../core/backoffice.js';
 import { htmlBoutonsJumelage } from '../jumelage.js';
 import { TERRITOIRES, USAGES, territoireDuFuseau, feries, fmtJour } from '../../core/dates.js';
@@ -86,8 +86,8 @@ Corps (JSON) : title = Dictée
 
   <section class="card span-2">
     <header><h2>Catégories</h2><button class="btn small" data-act="ajout-cat">+ Catégorie</button></header>
-    <div class="list">${store.categories().map((c, k) => `<div class="item" style="cursor:default;flex-wrap:wrap;align-items:flex-end">
-      <input type="color" value="${esc(c.couleur)}" data-change="cat" data-i="${k}" data-k="couleur" aria-label="Couleur" style="width:40px;height:40px;border:1px solid var(--border);border-radius:8px;background:none;padding:2px">
+    <div class="list">${categories().map((c, k) => `<div class="item" style="cursor:default;flex-wrap:wrap;align-items:flex-end">
+      <input type="color" value="${esc(c.couleur)}" data-change="cat" data-i="${k}" data-k="couleur" aria-label="Couleur" style="width:44px;padding:2px">
       <label class="field" style="flex:2;min-width:160px"><span>Nom</span><input type="text" value="${esc(c.nom)}" data-change="cat" data-i="${k}" data-k="nom"></label>
       <label class="field" style="width:96px"><span>Durée (min)</span><input type="number" min="5" step="5" value="${c.duree}" data-change="cat" data-i="${k}" data-k="duree" data-num></label>
       <label class="field" style="width:96px"><span>Objectif/mois</span><input type="number" min="0" value="${c.objectifMois ?? 0}" data-change="cat" data-i="${k}" data-k="objectifMois" data-num></label>

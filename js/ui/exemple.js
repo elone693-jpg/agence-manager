@@ -7,12 +7,12 @@ export function donneesExemple(store) {
   const j = n => addDays(l, n);
   const c = {};
   for (const [k, prenom, nom, poste, entree, couleur] of [
-    ['marc', 'Marc', 'Durand', 'Conseiller', '2019-04-01', '#4d57d1'],
-    ['carla', 'Carla', 'Petit', 'Chargée de clientèle', '2022-09-12', '#2fb38a'],
-    ['lea1', 'Léa', 'Martin', 'Conseillère', '2026-02-02', '#e3a33b'],
-    ['lea2', 'Léa', 'Bernard', 'Conseillère', '2017-06-19', '#e26d8c'],
-    ['sandra', 'Sandra', 'Koné', 'Gestionnaire sinistres', '2021-01-04', '#8b7cf6'],
-    ['thomas', 'Thomas', 'Leroy', 'Alternant', '2026-09-01', '#4a9fe8'],
+    ['marc', 'Marc', 'Durand', 'Conseiller', '2019-04-01', '#00808C'],
+    ['carla', 'Carla', 'Petit', 'Chargée de clientèle', '2022-09-12', '#2B5C8A'],
+    ['lea1', 'Léa', 'Martin', 'Conseillère', '2026-02-02', '#2E7D55'],
+    ['lea2', 'Léa', 'Bernard', 'Conseillère', '2017-06-19', '#A2560F'],
+    ['sandra', 'Sandra', 'Koné', 'Gestionnaire sinistres', '2021-01-04', '#6E4F96'],
+    ['thomas', 'Thomas', 'Leroy', 'Alternant', '2026-09-01', '#4F6670'],
   ]) c[k] = store.put('equipe', { prenom, nom, poste, entree, couleur, actif: true, dda: k !== 'thomas' });
 
   const t = (titre, catId, date, debut, fin, collabs = [], extra = {}) =>

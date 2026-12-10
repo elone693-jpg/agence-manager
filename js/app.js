@@ -1,6 +1,6 @@
 // Point d'entrée : navigation, actions de l'interface, saisie/dictée, synchro automatique.
 
-import { store, ui, sauverUi, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi } from './ui/ctx.js';
+import { store, ui, sauverUi, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi, categories } from './ui/ctx.js';
 import { $, esc, toast, ouvrirDialogue, confirmer, telecharger, ICONES } from './ui/dom.js';
 import { ouvrirTache, ouvrirAbsence, ouvrirCollab } from './ui/forms.js';
 import { basculerFait } from './ui/views/commun.js';
@@ -21,8 +21,11 @@ import { emptyData, merge } from './core/store.js';
 import { donneesExemple } from './ui/exemple.js';
 import { afficherCodeJumelage, scannerJumelage, traiterLienJumelage } from './ui/jumelage.js';
 import { typeAbsence } from './core/equipe.js';
+import { animerVue, chiffres, celebrer } from './ui/anime.js';
+import { Stage } from './ui/stage.js';
+import { etatObjectifs, franchis } from './core/objectifs.js';
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -35,7 +38,8 @@ const VUES = {
   avalider: { mod: vAValider, nom: 'À valider', icone: ICONES.avalider },
   reglages: { mod: vReglages, nom: 'Réglages', icone: ICONES.reglages },
 };
-const ONGLETS_MOBILE = ['aujourdhui', 'planning', 'taches', 'equipe', 'plus'];
+// Onglets en pastilles dans le bandeau : les cinq vues principales, puis les outils (Réglages : roue dentée en haut).
+const ONGLETS = ['aujourdhui', 'planning', 'taches', 'equipe', 'obligations', '|', 'planifier', 'avalider'];
 
 // ---------- Thème ----------
 function appliquerTheme() {
@@ -56,15 +60,19 @@ function lireRoute() {
 
 function rendreNav() {
   const inbox = store.list('inbox').length;
-  const lien = (id, mobile = false) => {
-    const v = VUES[id];
-    const courant = ui.vue === id || (mobile && id === 'plus' && ['planifier', 'obligations', 'avalider', 'reglages'].includes(ui.vue));
-    if (id === 'plus') return `<a href="#/plus" ${courant ? 'aria-current="page"' : ''}>${ICONES.plusMenu}<span>Plus</span>${inbox ? `<span class="badge">${inbox}</span>` : ''}</a>`;
-    const b = id === 'avalider' && inbox ? `<span class="badge">${inbox}</span>` : '';
-    return `<a href="#/${id}" ${courant ? 'aria-current="page"' : ''}>${v.icone}<span>${v.nom}</span>${b}</a>`;
-  };
-  $('#nav').innerHTML = Object.keys(VUES).map(id => lien(id)).join('');
-  $('#tabbar').innerHTML = ONGLETS_MOBILE.map(id => lien(id, true)).join('');
+  const nav = $('#nav');
+  nav.innerHTML = ONGLETS.map(id => {
+    if (id === '|') return '<span class="sep" aria-hidden="true"></span>';
+    const courant = ui.vue === id;
+    const b = id === 'avalider' && inbox ? ` <span class="badge" aria-label="${inbox} à valider">${inbox}</span>` : '';
+    return `<a href="#/${id}"${courant ? ' aria-current="page"' : ''}>${VUES[id].nom}${b}</a>`;
+  }).join('');
+  const reg = $('#lien-reglages');
+  if (!reg.firstChild) reg.innerHTML = ICONES.reglages;
+  if (ui.vue === 'reglages') reg.setAttribute('aria-current', 'page'); else reg.removeAttribute('aria-current');
+  // Pastille active visible quand la rangée défile (iPhone).
+  const actif = nav.querySelector('[aria-current]');
+  if (actif && (actif.offsetLeft < nav.scrollLeft || actif.offsetLeft + actif.offsetWidth > nav.scrollLeft + nav.clientWidth)) nav.scrollLeft = actif.offsetLeft - 16;
 }
 
 function vuePlus() {
@@ -81,10 +89,15 @@ function rendre() {
     const v = VUES[ui.vue];
     $('#title').textContent = v ? v.mod.titre() : 'Plus';
     document.title = `${v ? v.nom : 'Plus'} · AgenceManager`;
-    $('#view').innerHTML = v ? v.mod.render() : vuePlus();
+    const vue = $('#view');
+    vue.innerHTML = v ? v.mod.render() : vuePlus();
+    if (ui.vue !== 'aujourdhui') Stage.mount(null);
     v?.mod.apresRendu?.();
+    animerVue(vue, ui.vue);
+    chiffres(vue, ui.vue);
     rendreNav();
     rendreSync();
+    verifierObjectifs();
     if (actif) { const el = document.querySelector(`[data-input="${actif}"]`); if (el) { el.focus(); el.setSelectionRange(...sel); } }
   });
 }
@@ -139,7 +152,7 @@ const ACTIONS = {
     const r = importerAgenda(t);
     toast(`${r.total} rendez-vous importé(s)${r.ignores ? `, ${r.ignores} ligne(s) illisible(s)` : ''}`);
   },
-  'ajout-cat': () => { const r = store.reglages(); store.put('reglages', { ...r, id: 'general', categories: [...r.categories, { id: `cat-${Date.now().toString(36)}`, nom: 'Nouvelle catégorie', couleur: '#6b8e23', duree: 60, objectifMois: 0, mots: [] }] }); },
+  'ajout-cat': () => { const r = store.reglages(); store.put('reglages', { ...r, id: 'general', categories: [...r.categories, { id: `cat-${Date.now().toString(36)}`, nom: 'Nouvelle catégorie', couleur: '#5F7781', duree: 60, objectifMois: 0, mots: [] }] }); },
   'export-ics': () => exporterIcs(),
   'export-json': () => telecharger(`agence-manager-${today()}.json`, JSON.stringify(store.data, null, 1), 'application/json'),
   'charger-exemple': async () => {
@@ -405,6 +418,35 @@ function exporterIcs() {
     absences: absences().filter(a => a.du <= fin && (a.au || a.du) >= d), rappelMinutes: store.reglages().rappelMinutes, fuseau: fuseau(),
   });
   telecharger(`agence-manager-${d}.ics`, ics, 'text/calendar');
+}
+
+// ---------- Célébrations ----------
+// Seulement quand une action de l'utilisateur fait franchir un objectif du mois : jamais au chargement,
+// au réveil, au retour du réseau, sur une synchro ni sur un changement de réglage.
+let objectifsAvant = null, derniereAction = 0, rebaser = true;
+const fetes = new Set();
+['pointerup', 'keydown', 'submit'].forEach(t => document.addEventListener(t, () => { derniereAction = performance.now(); }, true));
+const rebase = () => { rebaser = true; };
+window.addEventListener('online', rebase);
+window.addEventListener('pageshow', rebase);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rebase(); });
+store.onChange(() => { if (sync.enCours) rebase(); });
+function verifierObjectifs() {
+  const d = today(), mois = d.slice(0, 7);
+  const debut = `${mois}-01`, fin = addDays(addDays(debut, 31).slice(0, 8) + '01', -1);
+  const etat = new Map(etatObjectifs(categories(), insts(debut, fin)).map(o => [o.id, o]));
+  const avant = objectifsAvant;
+  objectifsAvant = etat;
+  if (rebaser || document.hidden || performance.now() - derniereAction > 2500) { rebaser = false; return; }
+  const msgs = [];
+  for (const id of franchis(avant, etat)) {
+    const cle = `${mois}|${id}`;
+    if (fetes.has(cle)) continue;
+    fetes.add(cle);
+    const o = etat.get(id);
+    msgs.push(`Objectif du mois atteint : ${o.nom} (${o.fait}/${o.obj})`);
+  }
+  if (msgs.length) celebrer(msgs);
 }
 
 // ---------- Synchro automatique ----------
