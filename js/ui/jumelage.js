@@ -34,13 +34,24 @@ export async function afficherCodeJumelage() {
         <li>Sur l’iPhone, ouvrez <b>AgenceManager depuis son icône</b> sur l’écran d’accueil (installez-la d’abord si besoin : Safari → Partager → Sur l’écran d’accueil).</li>
         <li>Réglages → Synchronisation → <b>Scanner le code du Mac</b>, puis visez ce QR code.</li>
       </ol>
+      <p class="small muted" style="margin:0;text-align:left;align-self:stretch">Pour l’app Mac, qui n’a pas d’appareil photo : <b>copiez le lien</b>, puis collez-le dans l’app (Réglages → Synchronisation → Scanner le code du Mac). Copié sur l’iPhone, il se colle sur le Mac.</p>
+      <button class="btn" type="button" data-copier>Copier le lien</button>
       <p class="tiny" style="margin:0;color:var(--danger)">Ce code donne accès à vos données : ne le montrez à personne et fermez cette fenêtre ensuite.</p>
     </div>
-    <div class="dlg-foot"><span class="spacer"></span><button class="btn primary" data-close>Terminé</button></div>`);
+    <div class="dlg-foot"><span class="spacer"></span><button class="btn primary" data-close>Terminé</button></div>`, {
+    onMount: dlg => {
+      // Retour dans la boîte elle-même : un toast resterait caché derrière elle.
+      const btn = dlg.querySelector('[data-copier]');
+      btn.onclick = () => navigator.clipboard.writeText(lien)
+        .then(() => { btn.textContent = 'Lien copié ✓ : collez-le dans l’app Mac'; })
+        .catch(() => { btn.textContent = 'Copie impossible : scannez le QR code avec l’iPhone'; });
+    },
+  });
 }
 
 // ---------- Nouvel appareil : scanner ----------
 export async function scannerJumelage() {
+  if (bureau.artefact) return collerJumelage();
   let flux = null, arret = false;
   const stopper = () => { arret = true; flux?.getTracks().forEach(t => t.stop()); };
   ouvrirDialogue(`
@@ -100,6 +111,31 @@ export async function scannerJumelage() {
           : (e.message || 'Appareil photo indisponible.'));
         const d = dlg.querySelector('details'); if (d) d.open = true;
       }
+    },
+  });
+}
+
+// App Mac (artefact Claude) : l'appareil photo n'y est pas disponible, le lien se colle.
+function collerJumelage() {
+  ouvrirDialogue(`
+    <div class="dlg-head"><h2>Coller le lien de jumelage</h2><button class="btn icon ghost" data-close aria-label="Fermer">${ICONES.fermer}</button></div>
+    <div class="dlg-body">
+      <ol class="steps small" style="margin:0">
+        <li>Sur l’appareil déjà synchronisé (iPhone ou site) : Réglages → Synchronisation → <b>Connecter un autre appareil</b>, puis <b>Copier le lien</b>.</li>
+        <li>Collez-le ici (⌘V). Copié sur l’iPhone, il se colle directement sur le Mac.</li>
+      </ol>
+      <p class="tiny faint" style="margin:0">Sans ce bouton sur l’autre appareil : scannez son QR code avec l’appareil photo de l’iPhone, touchez longuement le lien qui s’affiche, puis « Copier ».</p>
+      <form class="row" data-form style="flex-wrap:nowrap"><input type="text" data-lien placeholder="https://…#/jumeler?c=…" autocapitalize="off" spellcheck="false" aria-label="Lien de jumelage"><button class="btn primary" type="submit">Valider</button></form>
+    </div>`, {
+    onMount: (dlg, fermer) => {
+      const champ = dlg.querySelector('[data-lien]');
+      const valider = () => {
+        const cfg = lireJumelage(champ.value);
+        if (cfg) { fermer(); appliquerJumelage(cfg); } else toast('Ce lien n’est pas un code de jumelage AgenceManager.');
+      };
+      dlg.querySelector('[data-form]').onsubmit = e => { e.preventDefault(); valider(); };
+      champ.addEventListener('paste', () => setTimeout(() => { if (lireJumelage(champ.value)) valider(); }, 0));
+      champ.focus();
     },
   });
 }
