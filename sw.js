@@ -1,5 +1,5 @@
 // Service worker : l'app s'ouvre et fonctionne sans réseau. Changer VERSION à chaque mise en ligne.
-const VERSION = 'am-1.6.0';
+const VERSION = 'am-1.7.0';
 const FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/ui/ctx.js', 'js/ui/dom.js', 'js/ui/forms.js', 'js/ui/exemple.js',
@@ -8,7 +8,7 @@ const FICHIERS = [
   'js/core/dates.js', 'js/core/store.js', 'js/core/defaults.js', 'js/core/agenda.js', 'js/core/equipe.js',
   'js/core/obligations.js', 'js/core/ics.js', 'js/core/voix.js', 'js/core/agendaIphone.js', 'js/sync/github.js', 'js/sync/jumelage.js', 'js/ui/jumelage.js', 'js/vendor/qrcode.min.js', 'js/vendor/jsQR.js',
   'js/core/backoffice.js', 'js/core/planificateur.js', 'js/bo/moteur.js', 'js/bo/worker.js', 'js/ui/planif.js', 'js/ui/views/planifier.js',
-  'js/ui/palette.js', 'js/ui/anime.js', 'js/ui/stage.js', 'js/core/objectifs.js',
+  'js/ui/palette.js', 'js/ui/anime.js', 'js/ui/stage.js', 'js/ui/bureau.js', 'js/core/objectifs.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 

@@ -20,6 +20,16 @@ Ce dépôt public ne contient que le code. Les données sont dans un dépôt pri
 
 Bandeau turquoise, onglets en pastilles, police Nunito Sans, mode sombre turquoise nuit, d'après la charte de l'outil « Suivi des affaires » ([`docs/charte-design.md`](docs/charte-design.md) ; choix propres à cette app dans [`docs/decisions-design.md`](docs/decisions-design.md)). Les objectifs du mois s'affichent en 3D sur Aujourd'hui (Three.js chargé à la demande, version à plat hors ligne) et une célébration salue un objectif atteint par une action de l'utilisateur. Animations coupées si l'appareil demande moins de mouvement.
 
+## Application Mac
+
+La même page est publiée comme artefact Claude (« AgenceManager », privé), à installer depuis l’app Claude sur le Mac par « Installer l’app » : elle a alors sa fenêtre, son icône dans le Dock et ses menus (⌘1 à ⌘7, ⌘N), comme « Suivi des affaires ».
+
+- Le cadre des artefacts bloque le réseau vers GitHub. Dans l’app installée, une fois l’accès au Mac autorisé (bouton d’état de la synchro, ou Réglages › Application Mac), ces appels passent par `curl` : synchro, back office et calendrier marchent comme sur le site (`js/ui/bureau.js`).
+- L’app tient une copie des données dans `~/Library/Application Support/AgenceManager/donnees.json` (sans la clé de synchro) et enregistre les exports dans Téléchargements.
+- Ses données sont celles de la fenêtre de l’app : on les reprend du site ou de l’iPhone par le jumelage.
+- Sur le site, ce module ne fait rien.
+- Pour republier l’artefact après une modification : republier les fichiers `index.html`, `manifest.webmanifest`, `css/`, `js/` et `icons/` (pas `sw.js`). Capacités déclarées : `desktop`, `dictation`.
+
 ## Analyse des dictées
 
 Entièrement locale (`js/core/voix.js`) : aucun texte n'est envoyé à un service d'IA. Ce qui n'est pas certain n'est jamais deviné et part dans **À valider** : prénom porté par deux personnes, personne hors équipe, date récemment passée. Un clic sur le bon collaborateur suffit ensuite.

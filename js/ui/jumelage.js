@@ -3,6 +3,7 @@
 import { store, sync } from './ctx.js';
 import { esc, ouvrirDialogue, toast, confirmer, ICONES } from './dom.js';
 import { lienJumelage, lireJumelage } from '../sync/jumelage.js';
+import { bureau, SITE } from './bureau.js';
 import { emptyData } from '../core/store.js';
 
 const scripts = new Map();
@@ -21,7 +22,8 @@ export async function afficherCodeJumelage() {
   const cfg = sync.config();
   if (!cfg?.token) return toast('Connectez d’abord cet appareil à la synchronisation.');
   try { await chargerScript('js/vendor/qrcode.min.js'); } catch (e) { return toast(e.message); }
-  const lien = lienJumelage(cfg, location.href);
+  // Dans l'app Mac (artefact Claude), l'adresse de la page est interne : le lien mène au site publié.
+  const lien = lienJumelage(cfg, bureau.artefact ? SITE : location.href);
   const qr = globalThis.qrcode(0, 'M');
   qr.addData(lien); qr.make();
   ouvrirDialogue(`
