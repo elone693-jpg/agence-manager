@@ -1,4 +1,5 @@
-// Petits utilitaires d'affichage, sans dépendance.
+// Petits utilitaires d'affichage.
+import { bureau, telechargerBureau } from './bureau.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -53,6 +54,7 @@ export function confirmer(message, { ok = 'Confirmer', danger = false } = {}) {
 }
 
 export function telecharger(nom, contenu, type) {
+  if (bureau.app) { telechargerBureau(nom, contenu, toast); return; }
   const url = URL.createObjectURL(new Blob([contenu], { type }));
   const a = Object.assign(document.createElement('a'), { href: url, download: nom });
   document.body.append(a); a.click(); a.remove();

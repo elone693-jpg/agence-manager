@@ -2,6 +2,7 @@ import { esc } from '../dom.js';
 import { store, categories, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
 import { proposerCorrespondances } from '../../core/backoffice.js';
 import { htmlBoutonsJumelage } from '../jumelage.js';
+import { bureau } from '../bureau.js';
 import { TERRITOIRES, USAGES, territoireDuFuseau, feries, fmtJour } from '../../core/dates.js';
 
 export const titre = () => 'Réglages';
@@ -102,6 +103,7 @@ Corps (JSON) : title = Dictée
     <div class="row" style="margin-top:10px"><button class="btn" data-act="export-ics">Exporter le calendrier</button></div>
   </section>
 
+${carteBureau()}
   <section class="card">
     <header><h2>Sauvegarde</h2></header>
     <div class="row">
@@ -226,5 +228,26 @@ function sectionBO(cfg) {
         }).join('')}</div>
         <div class="row" style="margin-top:8px"><button class="btn small" data-act="bo-suggestions">Compléter avec les suggestions</button></div>
         <p class="tiny faint" style="margin:8px 0 0">Les absences d’un collaborateur non relié ne sont pas reprises. Pour modifier une absence du back office, faites-le dans l’outil back office.</p>` : ''}` : ''}
+  </section>`;
+}
+
+// Application Mac (artefact Claude) : installation, puis accès au Mac dans la fenêtre de l'app.
+function carteBureau() {
+  if (!bureau.artefact) return '';
+  if (!bureau.app) {
+    const corps = {
+      available: '<p class="small muted" style="margin-top:0">Installez AgenceManager comme application Mac : une fenêtre et une icône à elle, et la synchro avec l’iPhone.</p><div class="row"><button class="btn primary" data-act="bureau-installer">Installer l’app</button></div>',
+      installed: '<p class="small muted" style="margin:0">L’app est installée : ouvrez-la depuis le Dock ou depuis Applications › Claude Apps.</p>',
+    }[bureau.installation] ?? '<p class="small muted" style="margin:0">Pour l’installer, ouvrez cette page dans l’app Claude sur le Mac, puis « Installer l’app ».</p>';
+    return `<section class="card"><header><h2>Application Mac</h2></header>${corps}</section>`;
+  }
+  const ok = bureau.acces === 'granted';
+  return `<section class="card">
+    <header><h2>Application Mac</h2><span class="pill ${ok ? 'ok' : 'warn'}">${ok ? 'Accès autorisé' : 'Accès à autoriser'}</span></header>
+    ${ok
+      ? '<p class="small muted" style="margin-top:0">La synchro avec l’iPhone, le back office et le calendrier passent par le Mac. Une copie des données est tenue dans Bibliothèque › Application Support › AgenceManager, et les exports vont dans Téléchargements.</p>'
+      : `<p class="small muted" style="margin-top:0">L’app a besoin de l’accès au Mac pour joindre GitHub (synchro avec l’iPhone, back office, calendrier), garder une copie des données et enregistrer les exports. Claude affiche sa propre demande.</p>
+    <div class="row"><button class="btn primary" data-act="bureau-autoriser">${bureau.acces === 'denied' ? 'Ouvrir les autorisations' : 'Autoriser l’accès'}</button></div>`}
+    <p class="tiny faint" style="margin:10px 0 0">Pour reprendre les données du site ou de l’iPhone : « Connecter un autre appareil » sur l’autre appareil, puis ici « Scanner le code du Mac » › « Coller le lien de jumelage ».${bureau.dictee ? '' : ' Dictée : appuyez deux fois sur la touche fn (🌐).'} Raccourcis : ⌘1 à ⌘7 pour les vues, ⌘N pour une tâche.</p>
   </section>`;
 }

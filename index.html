@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>AgenceManager</title>
+  <meta name="claude:search" content="Outil de planification d’un responsable d’agence : planning de la semaine, tâches, absences de l’équipe et obligations managériales comme les entretiens et les doubles écoutes. On ajoute un rendez-vous en tapant ou dictant une phrase, et l’outil propose des créneaux libres. Bandeau turquoise, onglets en pilules, cartes arrondies et objectifs du mois en 3D.">
+  <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
   <meta name="description" content="Planning, absences et obligations managériales de l'agence.">
   <meta name="theme-color" content="#00808C">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -31,6 +33,7 @@
           <button class="btn icon ghost" type="button" data-act="dicter" title="Dicter" aria-label="Dicter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <div class="preview" hidden></div>
         </form>
+        <button class="btn ghost" id="bureau-installer" data-act="bureau-installer" hidden>Installer l’app</button>
         <a class="btn icon ghost" id="lien-reglages" href="#/reglages" aria-label="Réglages" title="Réglages"></a>
       </div>
     </header>

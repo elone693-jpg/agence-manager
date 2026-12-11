@@ -382,3 +382,8 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
 @media (min-width: 861px) { .only-mobile { display: none !important; } }
 @media (max-width: 860px) { .only-desktop { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* ---------- Application Mac (artefact Claude installé) ---------- */
+/* Barre de titre masquée : les boutons de fenêtre se posent sur le bandeau, au-dessus du titre. */
+.bureau .top { padding-top: 40px; }
+.bureau .band { -webkit-user-select: none; user-select: none; }

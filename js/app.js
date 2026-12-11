@@ -24,8 +24,9 @@ import { typeAbsence } from './core/equipe.js';
 import { animerVue, chiffres, celebrer } from './ui/anime.js';
 import { Stage } from './ui/stage.js';
 import { etatObjectifs, franchis } from './core/objectifs.js';
+import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -60,6 +61,8 @@ function lireRoute() {
 
 function rendreNav() {
   const inbox = store.list('inbox').length;
+  pastille(inbox);
+  $('#bureau-installer').hidden = bureau.installation !== 'available';
   const nav = $('#nav');
   nav.innerHTML = ONGLETS.map(id => {
     if (id === '|') return '<span class="sep" aria-hidden="true"></span>';
@@ -104,9 +107,11 @@ function rendre() {
 
 function rendreSync() {
   const b = $('#sync-state');
-  b.dataset.etat = sync.etat;
-  b.querySelector('span').textContent = sync.message;
-  b.title = sync.etat === 'erreur' ? sync.message : 'Synchroniser maintenant';
+  // App Mac sans accès au réseau : le bouton d'état sert à le demander.
+  const attente = bureau.besoinAcces() && sync.etat !== 'ok' && sync.etat !== 'encours';
+  b.dataset.etat = attente ? 'pret' : sync.etat;
+  b.querySelector('span').textContent = attente ? MSG_AUTORISER : sync.message;
+  b.title = attente ? MSG_AUTORISER : sync.etat === 'erreur' ? sync.message : 'Synchroniser maintenant';
 }
 
 window.addEventListener('hashchange', () => { if (traiterLienJumelage()) return; lireRoute(); window.scrollTo(0, 0); rendre(); });
@@ -142,7 +147,7 @@ const ACTIONS = {
   'inbox-suppr': el => { const it = store.get('inbox', el.dataset.id); store.remove('inbox', el.dataset.id); toast('Dictée supprimée', { action: 'Annuler', onAction: () => store.put('inbox', { ...it, id: el.dataset.id }) }); },
   'memo-en-tache': el => { const m = store.get('memos', el.dataset.id); ouvrirTache({ preset: { titre: m.texte, date: '' }, onSave: () => store.remove('memos', el.dataset.id) }); },
   'suppr-memo': el => store.remove('memos', el.dataset.id),
-  'sync-now': () => { if (!sync.config()) { location.hash = '#/reglages'; return; } sync.lancer(); },
+  'sync-now': () => { if (bureau.besoinAcces()) { autoriserBureau({ store, sync, toast }); return; } if (!sync.config()) { location.hash = '#/reglages'; return; } sync.lancer(); },
   'sync-off': async () => { if (await confirmer('Déconnecter cet appareil de la synchro ? Les données restent sur l’appareil.')) { sync.configurer(null); rendre(); } },
   'cal-copier': async () => { try { await navigator.clipboard.writeText(store.reglages().calendrier?.url ?? ''); toast('Lien copié'); } catch { toast('Copie impossible : sélectionnez le lien à la main.'); } },
   'agenda-effacer': async () => { if (await confirmer('Effacer tous les rendez-vous importés de l’iPhone ? Ils reviendront au prochain import.')) { effacerAgendaImporte(); toast('Rendez-vous importés effacés'); } },
@@ -187,6 +192,8 @@ const ACTIONS = {
   'jumeler-afficher': () => afficherCodeJumelage(),
   'jumeler-scanner': () => scannerJumelage(),
   capture: () => ouvrirCapture(),
+  'bureau-autoriser': () => autoriserBureau({ store, sync, toast }),
+  'bureau-installer': () => installerBureau(toast),
   dicter: el => dicter(el.closest('form').querySelector('input[name="texte"]')),
 };
 
@@ -408,7 +415,10 @@ function ouvrirCapture() {
 }
 
 function dicter(input) {
-  const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  if (bureau.dictee) { dicterBureau(input); return; }
+  // Dans l'app Mac, la reconnaissance du navigateur ne marche pas : la dictée du Mac écrit dans le champ.
+  const SR = bureau.artefact ? null : globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  if (!SR && bureau.artefact) { input.focus(); toast('Pour dicter, appuyez deux fois sur la touche fn (🌐) : la dictée du Mac écrit dans le champ.', { duree: 6000 }); return; }
   if (!SR) { input.focus(); toast('Utilisez le micro du clavier pour dicter.'); return; }
   const rec = new SR();
   rec.lang = 'fr-FR'; rec.interimResults = true; rec.maxAlternatives = 1;
@@ -469,6 +479,12 @@ window.addEventListener('online', () => planifierSync(300));
 setInterval(() => { if (document.visibilityState === 'visible') sync.lancer(); }, 60000);
 
 // ---------- Démarrage ----------
+// App Mac (artefact Claude installé) : réseau, menus, Dock ; rien sur le site web.
+initBureau({ store, sync, toast, actions: {
+  nouvelleTache: () => ouvrirTache({ preset: { date: today() } }),
+  synchroniser: () => ACTIONS['sync-now'](),
+} });
+bureau.onChange(() => rendre());
 traiterLienJumelage();
 lireRoute();
 brancherCapture($('#capture-top'));
@@ -479,7 +495,7 @@ document.addEventListener('keydown', e => {
 rendre();
 if (sync.config()) planifierSync(200);
 // Hors ligne uniquement en production (HTTPS) : en local, le cache masquerait les modifications.
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !bureau.artefact) {
   // Nouvelle version installée : recharger une fois pour l'utiliser tout de suite.
   const avaitUneVersion = !!navigator.serviceWorker.controller;
   let recharge = false;
