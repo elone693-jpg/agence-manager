@@ -26,7 +26,7 @@ import { Stage } from './ui/stage.js';
 import { etatObjectifs, franchis } from './core/objectifs.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
