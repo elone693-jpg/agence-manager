@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { executerMoteur } from '../js/bo/moteur.js';
 import { calculerRotation } from '../js/core/rotation.js';
-import { planReprise, couvre, entreeDeReprise, comparer } from '../js/core/migrationBO.js';
+import { planReprise, couvre, entreeDeReprise, comparer, ecrireReprise, repriseAnnulable, annulerReprise } from '../js/core/migrationBO.js';
+import { Store } from '../js/core/store.js';
 import { scenario } from './fixtures/scenarioBO.mjs';
 
 const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
@@ -86,4 +87,75 @@ test('couvre : une demi-journée couvre seulement le même créneau', () => {
   assert.equal(couvre({ collab: 'a', du: '2026-12-16', au: '2026-12-16', type: 'rtt', portionDebut: 'matin', portionFin: 'matin', statut: 'validee' }, bo), true);
   assert.equal(couvre({ collab: 'a', du: '2026-12-16', au: '2026-12-16', type: 'rtt', portionDebut: 'apresmidi', portionFin: 'apresmidi', statut: 'validee' }, bo), false);
   assert.equal(couvre({ collab: 'a', du: '2026-12-15', au: '2026-12-17', type: 'conges', statut: 'validee' }, bo), true);
+});
+
+// Store à horloge qui avance d'une milliseconde à chaque lecture : des écritures successives sont toujours ordonnées.
+function storeAvecFiche() {
+  let t = 1_000_000;
+  const s = new Store(undefined, () => ++t);
+  s.put('equipe', { id: 'x', prenom: 'Léa', nom: 'Martin', actif: true });
+  s.put('absences', { id: 'm1', collab: 'x', du: '2026-12-01', au: '2026-12-01', type: 'conges', statut: 'validee' });
+  s.patch('reglages', 'general', { backoffice: { actif: true, depot: 'moi/donnees', seuil: 2 } });
+  return s;
+}
+const planDe = s => planReprise(scenario(1), { correspondance: { lea: 'x' }, collabsAM: s.list('equipe'), absencesAM: s.list('absences'), moi: null });
+const OPTS = { quand: '2026-12-14T09:00', coupure: '2026-12-14', source: { depot: 'moi/donnees', sha: 'abc' } };
+const sansT = l => l.map(({ _t, ...r }) => r).sort((a, b) => a.id.localeCompare(b.id));
+
+test('ecrireReprise : tout est écrit en une fois et marqué', () => {
+  const s = storeAvecFiche(); let n = 0; s.onChange(() => n++);
+  const plan = planDe(s);
+  ecrireReprise(s, plan, OPTS);
+  assert.equal(n, 1);
+  assert.equal(s.get('equipe', 'x').bo.ordre, 1);
+  assert.equal(s.get('equipe', 'x').origine, undefined);
+  assert.equal(s.get('equipe', 'bo-bas').origine, 'bo-migration');
+  const b = s.reglages().backoffice;
+  assert.deepEqual(b.migration.fiches, ['x']);
+  assert.equal(b.migreLe, '2026-12-14T09:00');
+  assert.equal(b.coupure, '2026-12-14');
+  assert.equal(b.debut, '2026-09-21');
+  assert.equal(b.depot, 'moi/donnees');
+  const reprises = s.list('absences').filter(a => a.id.startsWith('bo-'));
+  assert.equal(reprises.length, 7);
+  assert.ok(reprises.every(a => a.origine === 'bo-migration'));
+  assert.ok(s.get('boAffectations', '2026-11-09').cells['2026-11-10']);
+  assert.ok(s.get('boOrdres', '2027-01-04'));
+});
+
+test('ecrireReprise : une seconde reprise est refusée', () => {
+  const s = storeAvecFiche(); const plan = planDe(s);
+  ecrireReprise(s, plan, OPTS);
+  const n = s.list('absences').length;
+  assert.throws(() => ecrireReprise(s, plan, OPTS), /déjà faite/);
+  assert.equal(s.list('absences').length, n);
+});
+
+test('annulerReprise : retour à l’état d’avant', () => {
+  const s = storeAvecFiche();
+  const avant = { equipe: sansT(s.list('equipe')), absences: sansT(s.list('absences')), bo: s.reglages().backoffice };
+  ecrireReprise(s, planDe(s), OPTS);
+  annulerReprise(s);
+  assert.deepEqual(sansT(s.list('equipe')), avant.equipe);
+  assert.deepEqual(sansT(s.list('absences')), avant.absences);
+  assert.deepEqual(s.reglages().backoffice, avant.bo);
+  for (const c of ['boTaches', 'boAffectations', 'boOrdres', 'boJournal']) assert.equal(s.list(c).length, 0, c);
+});
+
+test('repriseAnnulable : refusé après une modification', () => {
+  const s = storeAvecFiche();
+  assert.equal(repriseAnnulable(s).ok, false); // rien à annuler
+  ecrireReprise(s, planDe(s), OPTS);
+  assert.equal(repriseAnnulable(s).ok, true);
+  s.patch('absences', 'bo-a1', { note: 'x' });
+  const r = repriseAnnulable(s);
+  assert.equal(r.ok, false);
+  assert.match(r.raison, /modifiées/);
+});
+
+test('repriseAnnulable : une case cochée dans le journal bloque aussi', () => {
+  const s = storeAvecFiche();
+  ecrireReprise(s, planDe(s), OPTS);
+  s.put('boJournal', { id: '2026-12-15', done: { t_mails: { at: '09:00' } } });
+  assert.equal(repriseAnnulable(s).ok, false);
 });
