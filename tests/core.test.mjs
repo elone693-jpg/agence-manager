@@ -6,7 +6,7 @@ import { absencesLe, presence, heuresFormation } from '../js/core/equipe.js';
 import { echeancier } from '../js/core/obligations.js';
 import { buildIcs, fold } from '../js/core/ics.js';
 import { Store, merge, sameData, emptyData } from '../js/core/store.js';
-import { DEFAUT_OBLIGATIONS } from '../js/core/defaults.js';
+import { DEFAUT_OBLIGATIONS, DEFAUT_REGLAGES, DEFAUT_TACHES_BO } from '../js/core/defaults.js';
 
 test('dates : mois plus courts, fériés, semaines ISO', () => {
   assert.equal(addMonths('2026-01-31', 1), '2026-02-28');
@@ -283,4 +283,27 @@ test('durée d’absence continue : un arrêt sans fin est un long arrêt', () =
 test('durée d’absence continue : une absence répétée n’est pas un arrêt continu', () => {
   const abs = [{ collab: 'm', type: 'maladie', statut: 'validee', du: '2026-12-02', au: '', rec: { freq: 'hebdo', jours: [2], tous: 1 } }];
   assert.equal(dureeAbsenceContinue(abs, 'm', '2026-12-09', () => true, ['maladie']), 0);
+});
+
+test('back office : emptyData contient les collections du back office', () => {
+  const cles = Object.keys(emptyData());
+  for (const c of ['boTaches', 'boAffectations', 'boOrdres', 'boCalendrier', 'boJournal']) assert.ok(cles.includes(c), c);
+});
+
+test('back office : merge fusionne boJournal élément par élément', () => {
+  const a = { boJournal: { '2026-12-14': { note: 'ancienne', _t: 1 }, '2026-12-15': { note: 'seul A', _t: 1 } } };
+  const b = { boJournal: { '2026-12-14': { note: 'récente', _t: 2 } } };
+  const m = merge(a, b);
+  assert.equal(m.boJournal['2026-12-14'].note, 'récente');
+  assert.equal(m.boJournal['2026-12-15'].note, 'seul A');
+});
+
+test('back office : réglages par défaut', () => {
+  const b = DEFAUT_REGLAGES.backoffice;
+  assert.equal(b.parJour, 1);
+  assert.equal(b.bureauxRythme, 'semaine');
+  assert.equal(b.pasDeSuite, true);
+  assert.deepEqual(b.correspondance, {});
+  assert.deepEqual(DEFAUT_TACHES_BO.map(t => [t.id, t.creneau, t.ordre]),
+    [['t_mails', 'matin', 1], ['t_alertes', 'matin', 2], ['t_perso', 'matin', 3], ['t_appels', 'apresmidi', 4]]);
 });

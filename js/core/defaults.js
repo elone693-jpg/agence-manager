@@ -58,6 +58,16 @@ export const DEFAUT_REGLAGES = {
   territoire: '',      // '' = déduit du fuseau de l'appareil
   usagesFeries: [],   // jours chômés d'usage cochés par l'agence
   // Lien avec l'outil « Rotation back office » et préférences du planificateur.
-  backoffice: { actif: false, depot: 'elone693-jpg/rotation-back-office-donnees', page: 'https://elone693-jpg.github.io/rotation-back-office/', correspondance: {} },
+  // Back office fusionné : actif, depot, page et correspondance ne servent plus qu'à la migration (retirés à l'étape 4).
+  backoffice: { actif: false, depot: 'elone693-jpg/rotation-back-office-donnees', page: 'https://elone693-jpg.github.io/rotation-back-office/', correspondance: {},
+    debut: '', parJour: 1, seuil: 0, pasDeSuite: true, lundiLundi: true, vendrediLundi: true, bureauxRythme: 'semaine' },
   planif: { fenetre: 10, eviterBO: true, maxParJour: 3, activites: ['de', 'em'], exclus: [], heureEM: '14:30', seuilLongArret: 15, regles: [], consignesTexte: '' },
 };
+
+// Programme du jour du back office : les tâches de l'ancien outil, mêmes identifiants (le journal y fait référence).
+export const DEFAUT_TACHES_BO = [
+  { id: 't_mails', nom: 'Traitement des mails', desc: 'Boîte mail de l’agence', creneau: 'matin', ordre: 1 },
+  { id: 't_alertes', nom: 'Alertes de départs', desc: 'Suivi et traitement des alertes', creneau: 'matin', ordre: 2 },
+  { id: 't_perso', nom: 'Boîte mail personnel', desc: 'Gestion de la boîte du personnel', creneau: 'matin', ordre: 3 },
+  { id: 't_appels', nom: 'Émission d’appels', desc: 'Appels sortants', creneau: 'apresmidi', ordre: 4 },
+];
