@@ -452,3 +452,6 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
 .bo-graphe svg { width: 100%; }
 .bo-graphe .gl { stroke: var(--ln); }
 .bo-graphe .ax { fill: var(--mut); font: 600 10px var(--f); }
+.bo-tache { flex-wrap: nowrap; gap: 8px; align-items: center; }
+.bo-tache .bo-vol { width: 76px; flex: none; }
+.bo-tache.fait b { text-decoration: line-through; opacity: .7; }

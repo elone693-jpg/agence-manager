@@ -307,3 +307,17 @@ test('back office : réglages par défaut', () => {
   assert.deepEqual(DEFAUT_TACHES_BO.map(t => [t.id, t.creneau, t.ordre]),
     [['t_mails', 'matin', 1], ['t_alertes', 'matin', 2], ['t_perso', 'matin', 3], ['t_appels', 'apresmidi', 4]]);
 });
+
+test('ics : une absence sans fin s’arrête à l’horizon', () => {
+  const ics = buildIcs({ insts: [], equipe: [{ id: 'a', prenom: 'Léa', nom: 'Martin' }], fin: '2027-02-07',
+    absences: [{ id: 'x', collab: 'a', du: '2026-12-14', au: '', sansFin: true, statut: 'validee' }] });
+  assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 1);
+  assert.match(ics, /DTEND;VALUE=DATE:20270208/);
+});
+
+test('ics : une absence répétée exporte un évènement par jour', () => {
+  const ics = buildIcs({ insts: [], equipe: [{ id: 'a', prenom: 'Léa', nom: 'Martin' }], fin: '2027-01-06',
+    absences: [{ id: 'x', collab: 'a', du: '2026-12-16', au: '', portionDebut: 'apresmidi', portionFin: 'apresmidi', statut: 'validee', rec: { freq: 'hebdo', jours: [2], tous: 1 } }] });
+  assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 4);
+  for (const d of ['20261216', '20261223', '20261230', '20270106']) assert.match(ics, new RegExp(`UID:abs-x-${d}@agencemanager`));
+});

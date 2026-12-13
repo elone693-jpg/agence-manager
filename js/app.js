@@ -2,7 +2,7 @@
 
 import { store, ui, sauverUi, choisirVue, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi, categories } from './ui/ctx.js';
 import { $, esc, toast, ouvrirDialogue, confirmer, telecharger, ICONES } from './ui/dom.js';
-import { ouvrirTache, ouvrirAbsence, ouvrirCollab } from './ui/forms.js';
+import { ouvrirTache, ouvrirAbsence, ouvrirCollab, ouvrirSaisieMasse } from './ui/forms.js';
 import { basculerFait } from './ui/views/commun.js';
 import * as vAujourdhui from './ui/views/aujourdhui.js';
 import * as vPlanning from './ui/views/planning.js';
@@ -14,6 +14,7 @@ import * as vReglages from './ui/views/reglages.js';
 import * as vPlanifier from './ui/views/planifier.js';
 import * as vBackoffice from './ui/views/backoffice.js';
 import * as vBoAnalyses from './ui/views/boAnalyses.js';
+import { saisirJournal } from './ui/views/carteBO.js';
 import { boActif } from './ui/bo.js';
 import { ouvrirJourBO } from './ui/formsBO.js';
 import { imprimerMois, imprimerBureaux } from './ui/impressionBO.js';
@@ -25,7 +26,7 @@ import { buildIcs } from './core/ics.js';
 import { emptyData, merge } from './core/store.js';
 import { donneesExemple } from './ui/exemple.js';
 import { afficherCodeJumelage, scannerJumelage, traiterLienJumelage } from './ui/jumelage.js';
-import { typeAbsence } from './core/equipe.js';
+import { finAbsence, typeAbsence } from './core/equipe.js';
 import { animerVue, chiffres, celebrer } from './ui/anime.js';
 import { Stage } from './ui/stage.js';
 import { etatObjectifs, franchis } from './core/objectifs.js';
@@ -275,6 +276,7 @@ const ACTIONS = {
     ui.boOrdre = null;
     toast(`Nouvel ordre de passage appliqué à partir du ${fmtJour(depuis)}.`);
   },
+  'saisie-masse': () => ouvrirSaisieMasse(),
   'bo-imprimer-mois': el => imprimerMois(el.dataset.mois),
   'bo-imprimer-bureaux': el => imprimerBureaux(el.dataset.mois),
   'bo-periode-equite': el => { vBoAnalyses.choisirPeriode('equite', el.dataset.v); rendre(); },
@@ -339,6 +341,7 @@ document.addEventListener('change', async e => {
     if (el.value) corr[el.dataset.bo] = el.value; else delete corr[el.dataset.bo];
     store.put('reglages', { ...r, id: 'general', backoffice: { ...b, correspondance: corr } });
   }
+  if (k === 'bo-journal') saisirJournal(el);
   if (k === 'bo-ordre-depuis' && ui.boOrdre) { ui.boOrdre = { ...ui.boOrdre, applyFrom: el.value || ui.boOrdre.from }; rendre(); }
   if (k === 'territoire') store.put('reglages', { ...r, id: 'general', territoire: el.value, usagesFeries: [] });
   if (k === 'usage-ferie') {
@@ -527,7 +530,7 @@ function exporterIcs() {
   const d = today(), fin = addDays(d, 56);
   const ics = buildIcs({
     insts: insts(d, fin), equipe: equipe(), categorie: cat, nomsComplets: $('#ics-noms')?.checked,
-    absences: absences().filter(a => a.du <= fin && (a.au || a.du) >= d), rappelMinutes: store.reglages().rappelMinutes, fuseau: fuseau(),
+    absences: absences().filter(a => a.du <= fin && finAbsence(a) >= d), fin, rappelMinutes: store.reglages().rappelMinutes, fuseau: fuseau(),
   });
   telecharger(`agence-manager-${d}.ics`, ics, 'text/calendar');
 }

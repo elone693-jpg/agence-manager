@@ -101,3 +101,12 @@ export function analyserSaisieMasse(texte, { equipe, absences = [], aujourdhui }
 
 export const absencesDeSaisie = lignes => lignes.filter(r => !r.err && !r.dup)
   .map(r => ({ collab: r.collab, type: r.type, du: r.du, au: r.au, portionDebut: r.portion, portionFin: r.portion, statut: 'validee', note: r.note }));
+
+const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'];
+const RANGS = { 1: '1er', 2: '2e', 3: '3e', 4: '4e', 5: 'dernier' };
+const liste = l => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
+export function libelleRepetition(rec) {
+  if (rec?.freq === 'mensuel') return `le ${RANGS[rec.rang] ?? rec.rang} ${JOURS[rec.jour]} du mois`;
+  const j = liste((rec?.jours ?? []).map(Number).map(n => JOURS[n]));
+  return rec?.tous === 2 ? `un ${j} sur deux` : `chaque ${j}`;
+}

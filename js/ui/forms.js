@@ -1,16 +1,22 @@
 // Formulaires : tâche, absence, collaborateur.
 
-import { store, equipe, equipeActive, cat, conflitsDe, today, nomCollab, reglagesBO } from './ctx.js';
+import { store, equipe, equipeActive, cat, conflitsDe, today, nomCollab, reglagesBO, moi } from './ctx.js';
+import { boActif } from './bo.js';
+import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie } from '../core/saisieAbsences.js';
 import { esc, ouvrirDialogue, toast, confirmer, telecharger, ICONES } from './dom.js';
 import { STATUTS, PRIOS, FREQS, instances } from '../core/agenda.js';
 import { TYPES_ABSENCE } from '../core/defaults.js';
-import { fmtLong, toMin, toHHMM } from '../core/dates.js';
+import { fmtLong, fmtJour, toMin, toHHMM } from '../core/dates.js';
 import { buildIcs } from '../core/ics.js';
 import { nomComplet } from '../core/equipe.js';
 import { AVATARS, teinteCollab } from './palette.js';
 
 const opts = (list, val) => list.map(o => `<option value="${esc(o.id)}"${o.id === val ? ' selected' : ''}>${esc(o.nom)}</option>`).join('');
 const PORTIONS = [{ id: 'journee', nom: 'Journée' }, { id: 'matin', nom: 'Matin' }, { id: 'apresmidi', nom: 'Après-midi' }];
+const JOURS_COURTS = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.'];
+const REPETITIONS = [{ id: 'non', nom: 'Non' }, { id: 'hebdo', nom: 'Chaque semaine' }, { id: 'quinzaine', nom: 'Une semaine sur deux' }, { id: 'mensuel', nom: 'Chaque mois' }];
+const RANGS = [1, 2, 3, 4, 5].map(n => ({ id: String(n), nom: n === 1 ? '1er' : n === 5 ? 'Dernier' : `${n}e` }));
+const JOURS_LONGS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'].map((nom, i) => ({ id: String(i), nom }));
 
 // ---------- Tâche ----------
 // id : tâche existante ; occ : date de l'occurrence ouverte (tâche récurrente) ; preset : valeurs initiales.
@@ -150,6 +156,7 @@ export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
   }
   const existante = id ? store.get('absences', id) : null;
   const a = existante ?? { collab: equipeActive()[0]?.id, type: 'conges', du: today(), au: today(), portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '', ...preset };
+  const rep = !a.rec ? 'non' : a.rec.freq === 'mensuel' ? 'mensuel' : a.rec.tous === 2 ? 'quinzaine' : 'hebdo';
   if (!equipe().length) return toast('Ajoutez d’abord un collaborateur.');
   ouvrirDialogue(`
     <div class="dlg-head"><h2>${existante ? 'Modifier l’absence' : 'Nouvelle absence'}</h2>
@@ -159,13 +166,18 @@ export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
         <label class="field f-3"><span>Collaborateur</span><select name="collab">${opts(equipe().map(c => ({ id: c.id, nom: nomComplet(c) })), a.collab)}</select></label>
         <label class="field f-3"><span>Type</span><select name="type">${opts(TYPES_ABSENCE, a.type)}</select></label>
         <label class="field f-3"><span>Du</span><input type="date" name="du" value="${esc(a.du)}" required></label>
-        <label class="field f-3"><span>Au (inclus)</span><input type="date" name="au" value="${esc(a.au || a.du)}" required></label>
-        <label class="field f-3"><span>Premier jour</span><select name="portionDebut">${opts(PORTIONS, a.portionDebut)}</select></label>
-        <label class="field f-3"><span>Dernier jour</span><select name="portionFin">${opts(PORTIONS, a.portionFin)}</select></label>
+        <label class="field f-3"><span data-lib-au>${rep === 'non' ? 'Au (inclus)' : 'Jusqu’au (facultatif)'}</span><input type="date" name="au" value="${esc(a.au || (a.rec || a.sansFin ? '' : a.du))}"></label>
+        <label class="field f-3"><span data-lib-portion>${rep === 'non' ? 'Premier jour' : 'Portion'}</span><select name="portionDebut">${opts(PORTIONS, a.portionDebut)}</select></label>
+        <label class="field f-3" data-portion-fin ${rep === 'non' ? '' : 'hidden'}><span>Dernier jour</span><select name="portionFin">${opts(PORTIONS, a.portionFin)}</select></label>
+        <label class="field f-3"><span>Se répète</span><select name="repete">${opts(REPETITIONS, rep)}</select></label>
+        <div class="field f-6" data-rep="hebdo" ${rep === 'hebdo' || rep === 'quinzaine' ? '' : 'hidden'}><span>Jours</span><div class="row" style="flex-wrap:wrap;gap:4px">${JOURS_COURTS.map((j, i) => `<label class="check"><input type="checkbox" name="jours" value="${i}" ${a.rec?.jours?.map(Number).includes(i) ? 'checked' : ''}> ${j}</label>`).join('')}</div></div>
+        <label class="field f-3" data-rep="mensuel" ${rep === 'mensuel' ? '' : 'hidden'}><span>Rang dans le mois</span><select name="rang">${opts(RANGS, String(a.rec?.rang ?? 1))}</select></label>
+        <label class="field f-3" data-rep="mensuel" ${rep === 'mensuel' ? '' : 'hidden'}><span>Jour</span><select name="jourMois">${opts(JOURS_LONGS, String(a.rec?.jour ?? 0))}</select></label>
         <label class="field f-3"><span>Statut</span><select name="statut">${opts([{ id: 'validee', nom: 'Validée' }, { id: 'demandee', nom: 'Demandée' }, { id: 'refusee', nom: 'Refusée' }], a.statut)}</select></label>
         <label class="field f-3" data-heures ${a.type === 'formation' ? '' : 'hidden'}><span>Heures de formation (DDA)</span><input type="number" name="heures" min="0" step="0.5" value="${esc(a.heures ?? '')}"></label>
         <label class="field f-6"><span>Commentaire</span><input type="text" name="note" value="${esc(a.note)}" placeholder="Jamais de motif médical"></label>
       </div>
+      <label class="check"><input type="checkbox" name="sansFin" ${a.sansFin || (a.rec && !a.au) ? 'checked' : ''}> Sans date de fin (long arrêt, temps partiel durable)</label>
     </form>
     <div class="dlg-foot">
       ${existante ? '<button class="btn danger" data-suppr>Supprimer</button>' : ''}
@@ -175,12 +187,28 @@ export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
     onMount: (dlg, fermer) => {
       const f = dlg.querySelector('#f-abs');
       f.elements.type.onchange = () => { dlg.querySelector('[data-heures]').hidden = f.elements.type.value !== 'formation'; };
-      f.elements.du.onchange = () => { if (f.elements.au.value < f.elements.du.value) f.elements.au.value = f.elements.du.value; };
+      f.elements.du.onchange = () => { if (f.elements.au.value && f.elements.au.value < f.elements.du.value) f.elements.au.value = f.elements.du.value; };
+      const majRepetition = () => {
+        const r = f.elements.repete.value;
+        // Une répétition qui finit le jour où elle commence n'aurait qu'une occurrence : la fin redevient facultative.
+        if (r !== 'non' && f.elements.au.value === f.elements.du.value) f.elements.au.value = '';
+        dlg.querySelector('[data-lib-au]').textContent = r === 'non' ? 'Au (inclus)' : 'Jusqu’au (facultatif)';
+        dlg.querySelectorAll('[data-rep="hebdo"]').forEach(el => { el.hidden = r !== 'hebdo' && r !== 'quinzaine'; });
+        dlg.querySelectorAll('[data-rep="mensuel"]').forEach(el => { el.hidden = r !== 'mensuel'; });
+        dlg.querySelector('[data-portion-fin]').hidden = r !== 'non';
+        dlg.querySelector('[data-lib-portion]').textContent = r === 'non' ? 'Premier jour' : 'Portion';
+        f.elements.au.disabled = f.elements.sansFin.checked;
+      };
+      f.elements.repete.onchange = majRepetition;
+      f.elements.sansFin.onchange = majRepetition;
+      majRepetition();
       f.onsubmit = e => {
         e.preventDefault();
-        const v = Object.fromEntries(new FormData(f));
-        if (v.au < v.du) return toast('La date de fin est avant le début.');
-        store.put('absences', { ...existante, ...v, heures: v.type === 'formation' && v.heures ? Number(v.heures) : undefined, id: existante ? id : undefined });
+        const fd = new FormData(f);
+        const v = { ...Object.fromEntries(fd), jours: fd.getAll('jours') };
+        const r = absenceDuFormulaire(v);
+        if (r.erreur) return toast(r.erreur);
+        store.put('absences', { ...existante, ...r, id: existante ? id : undefined });
         fermer();
         toast(existante ? 'Absence modifiée' : 'Absence ajoutée');
         onSave?.();
@@ -188,6 +216,43 @@ export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
       dlg.querySelector('[data-suppr]')?.addEventListener('click', () => {
         const s = store.get('absences', id); store.remove('absences', id); fermer();
         toast('Absence supprimée', { action: 'Annuler', onAction: () => store.put('absences', { ...s, id }) });
+      });
+    },
+  });
+}
+
+// ---------- Saisie en masse ----------
+export function ouvrirSaisieMasse() {
+  if (!equipe().length) return toast('Ajoutez d’abord un collaborateur.');
+  ouvrirDialogue(`
+    <div class="dlg-head"><h2>Saisie en masse</h2>
+      <button class="btn icon ghost" data-close aria-label="Fermer">${ICONES.fermer}</button></div>
+    <form class="dlg-body stack" id="f-masse">
+      <p class="tiny muted" style="margin:0">Une absence par ligne : nom, date de début, date de fin (facultative), type, portion, note. Séparateurs : tabulation (copier depuis un tableur), point-virgule, virgule ou espace.
+        Exemple : <code>Marc 12/01/2027 16/01/2027 cp</code> ou <code>Carla;15/01;rtt;matin</code>. Sans année, l’année est devinée.</p>
+      <label class="field"><span>Liste</span><textarea name="masse" rows="6" autofocus></textarea></label>
+      <div id="masse-apercu"></div>
+    </form>
+    <div class="dlg-foot"><span class="spacer"></span><button class="btn" data-close>Annuler</button>
+      <button class="btn primary" data-importer disabled>Importer</button></div>`, {
+    onMount: (dlg, fermer) => {
+      const ta = dlg.querySelector('textarea'), bouton = dlg.querySelector('[data-importer]');
+      let lignes = [];
+      const majApercu = () => {
+        lignes = analyserSaisieMasse(ta.value, { equipe: equipe(), absences: store.list('absences'), aujourdhui: today() });
+        const n = absencesDeSaisie(lignes).length;
+        dlg.querySelector('#masse-apercu').innerHTML = lignes.length ? `<ul class="stack" style="list-style:none;padding:0;margin:0">${lignes.map(r => r.err
+          ? `<li class="bo-masse-err"><span class="pill danger">Ligne ${r.ligne}</span> ${esc(r.err)}</li>`
+          : `<li class="${r.dup ? 'bo-masse-dup' : 'bo-masse-ok'}"><span class="pill ${r.warn ? 'warn' : 'ok'}">Ligne ${r.ligne}</span> ${esc(nomCollab(r.collab))} : ${esc(fmtJour(r.du))}${r.au !== r.du ? ` → ${esc(fmtJour(r.au))}` : ''}, ${esc(TYPES_ABSENCE.find(t => t.id === r.type)?.nom ?? r.type)}${r.portion !== 'journee' ? `, ${r.portion === 'matin' ? 'matin' : 'après-midi'}` : ''}${r.warn ? ` <small class="muted">${esc(r.warn)}</small>` : ''}</li>`).join('')}</ul>` : '';
+        bouton.disabled = !n;
+        bouton.textContent = n ? `Importer ${n} absence${n > 1 ? 's' : ''}` : 'Importer';
+      };
+      ta.addEventListener('input', majApercu);
+      bouton.addEventListener('click', () => {
+        const abs = absencesDeSaisie(lignes);
+        for (const a of abs) store.put('absences', a);
+        fermer();
+        toast(`${abs.length} absence${abs.length > 1 ? 's' : ''} ajoutée${abs.length > 1 ? 's' : ''}`);
       });
     },
   });
@@ -212,6 +277,7 @@ export function ouvrirCollab({ id = null } = {}) {
       </div>
       <label class="check"><input type="checkbox" name="dda" ${c.dda ? 'checked' : ''}> Concerné par la formation DDA (15 h/an)</label>
       <label class="check"><input type="checkbox" name="actif" ${c.actif !== false ? 'checked' : ''}> Actif dans l’équipe</label>
+      ${sectionBO(c, id)}
       <p class="tiny faint" style="margin:0">La date d’entrée sert à calculer les échéances (entretien de parcours professionnel dans l’année qui suit l’embauche, puis tous les 4 ans).</p>
     </form>
     <div class="dlg-foot">
@@ -224,7 +290,10 @@ export function ouvrirCollab({ id = null } = {}) {
       f.onsubmit = e => {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(f));
-        store.put('equipe', { ...existant, ...v, prenom: v.prenom.trim(), nom: v.nom.trim(), dda: !!v.dda, actif: !!v.actif, sortie: v.sortie || undefined, id: existant ? id : undefined });
+        const fd = new FormData(f);
+        const bo = boDuFormulaire(c, v, fd);
+        for (const k of Object.keys(v)) if (k.startsWith('bo')) delete v[k];
+        store.put('equipe', { ...existant, ...v, prenom: v.prenom.trim(), nom: v.nom.trim(), dda: !!v.dda, actif: !!v.actif, sortie: v.sortie || undefined, bo, id: existant ? id : undefined });
         fermer();
         toast(existant ? 'Fiche mise à jour' : `${v.prenom} ajouté(e) à l’équipe`);
       };
@@ -237,4 +306,35 @@ export function ouvrirCollab({ id = null } = {}) {
       });
     },
   });
+}
+
+// Section « Back office » de la fiche (jamais sur la fiche du manager, qui ne prend pas de tour).
+function sectionBO(c, id) {
+  if (!boActif() || (id && id === moi())) return '';
+  const b = c.bo ?? {}, dans = !!c.bo && b.rotation !== false;
+  const ordreDefaut = Math.max(0, ...store.list('equipe').map(x => x.bo?.ordre ?? 0)) + 1;
+  const tuteurs = store.list('equipe').filter(x => x.bo && x.id !== id && x.id !== moi()).map(x => ({ id: x.id, nom: nomComplet(x) }));
+  return `<fieldset class="card stack" style="margin-top:8px;padding:10px 12px"><legend><b>Back office</b></legend>
+    <label class="check"><input type="checkbox" name="boRotation" ${dans ? 'checked' : ''}> Dans la rotation du back office</label>
+    <div class="fields">
+      <label class="field f-2"><span>Ordre</span><input type="number" name="boOrdre" min="1" value="${esc(b.ordre ?? ordreDefaut)}"></label>
+      <label class="field f-2"><span>Entrée en rotation</span><input type="date" name="boDebut" value="${esc(b.debut ?? '')}"></label>
+      <label class="field f-2"><span>Sortie de rotation</span><input type="date" name="boFin" value="${esc(b.fin ?? '')}"></label>
+      <div class="field f-6"><span>Jours à éviter si possible</span><div class="row" style="flex-wrap:wrap;gap:4px">${JOURS_COURTS.map((j, i) => `<label class="check"><input type="checkbox" name="boEviter" value="${i}" ${(b.eviter ?? []).map(Number).includes(i) ? 'checked' : ''}> ${j}</label>`).join('')}</div></div>
+      <label class="field f-3"><span>Doublure avec</span><select name="boTuteur"><option value="">Personne</option>${opts(tuteurs, b.doublure?.tuteur ?? '')}</select></label>
+      <label class="field f-3"><span>Jusqu’au</span><input type="date" name="boJusqu" value="${esc(b.doublure?.jusqu ?? '')}"></label>
+    </div>
+    <p class="tiny faint" style="margin:0">L’ordre sert au début de la rotation ; pour changer l’ordre de passage en cours de route, utilisez « Ordre de passage » dans Back office.</p>
+  </fieldset>`;
+}
+
+// Champ « bo » de la fiche ; une fiche jamais entrée dans la rotation n'en reçoit pas tant que la case reste décochée.
+function boDuFormulaire(c, v, fd) {
+  if (!('boOrdre' in v)) return c.bo;
+  if (!c.bo && !v.boRotation) return undefined;
+  return {
+    ...(c.bo ?? {}), rotation: !!v.boRotation, ordre: Number(v.boOrdre) || 1,
+    eviter: fd.getAll('boEviter').map(Number), debut: v.boDebut || '', fin: v.boFin || '',
+    doublure: v.boTuteur ? { tuteur: v.boTuteur, jusqu: v.boJusqu || '' } : undefined,
+  };
 }

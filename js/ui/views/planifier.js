@@ -9,6 +9,7 @@ import { fmtJour, fmtHeure, fmtMois, toMin, toHHMM, addDays, mondayOf, isoWeek, 
 import { vide, majuscule } from './commun.js';
 import { ia } from '../ia.js';
 import { decrireRegle, portee, trierRegles } from '../../core/consignes.js';
+import { finAbsence } from '../../core/equipe.js';
 
 export const titre = () => 'Planifier';
 
@@ -354,7 +355,7 @@ export function preference(champ, valeur) {
 function vosAbsences() {
   const m = moi();
   if (!m) return '<div class="alert info" style="margin-top:10px">Indiquez votre fiche dans <a href="#/reglages">Réglages → Profil</a> pour que vos congés soient pris en compte.</div>';
-  const a = absences().filter(x => x.collab === m && x.statut !== 'refusee' && (x.au || x.du) >= today()).sort((x, y) => x.du.localeCompare(y.du));
+  const a = absences().filter(x => x.collab === m && x.statut !== 'refusee' && finAbsence(x) >= today()).sort((x, y) => x.du.localeCompare(y.du));
   return `<div class="row small" style="margin-top:12px;gap:8px">
     <b>Vos congés :</b>
     ${a.length ? a.map(x => `<button class="chip" data-act="ouvrir-absence" data-id="${esc(x.id)}">${esc(fmtJour(x.du))}${x.au && x.au !== x.du ? ` → ${esc(fmtJour(x.au))}` : ''}${x.statut === 'demandee' ? ' · demandé' : ''}</button>`).join('') : '<span class="muted">aucun à venir</span>'}

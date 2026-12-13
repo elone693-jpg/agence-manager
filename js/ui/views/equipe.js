@@ -2,7 +2,8 @@ import { esc, ICONES } from '../dom.js';
 import { ui, store, today, equipe, absences, nomCollab, serviceBO, boRelie, moi, semaineParDefaut } from '../ctx.js';
 import { vide } from './commun.js';
 import { addDays, dow, fmtCourt, fmtJour, isWeekend, ferie, isoWeek } from '../../core/dates.js';
-import { absencesLe, actifLe, heuresFormation, initiales, nomComplet, presence, typeAbsence } from '../../core/equipe.js';
+import { libelleRepetition } from '../../core/saisieAbsences.js';
+import { absencesLe, actifLe, finAbsence, heuresFormation, initiales, nomComplet, presence, typeAbsence } from '../../core/equipe.js';
 import { TYPES_ABSENCE } from '../../core/defaults.js';
 import { teinteCollab } from '../palette.js';
 
@@ -17,6 +18,7 @@ export function render() {
     <div class="seg" role="group" aria-label="Affichage">${ONGLETS.map(o => `<button data-act="onglet-equipe" data-o="${o.id}" aria-pressed="${onglet === o.id}">${o.nom}</button>`).join('')}</div>
     <span class="spacer"></span>
     <button class="btn" data-act="nouveau-collab">+ Collaborateur</button>
+    <button class="btn" data-act="saisie-masse">Saisie en masse</button>
     <button class="btn primary" data-act="nouvelle-absence">+ Absence</button>
   </div>
   ${!equipe().length ? `<section class="card">${vide('Aucun collaborateur pour l’instant.')}</section>` : onglet === 'presence' ? grille() : onglet === 'membres' ? membres() : listeAbsences()}`;
@@ -84,15 +86,15 @@ function membres() {
 function listeAbsences() {
   const d = today();
   const toutes = absences().sort((a, b) => a.du.localeCompare(b.du));
-  const demandees = toutes.filter(a => a.statut === 'demandee' && (a.au || a.du) >= d);
-  const avenir = toutes.filter(a => a.statut === 'validee' && (a.au || a.du) >= d);
-  const passees = toutes.filter(a => (a.au || a.du) < d).reverse().slice(0, 15);
+  const demandees = toutes.filter(a => a.statut === 'demandee' && finAbsence(a) >= d);
+  const avenir = toutes.filter(a => a.statut === 'validee' && finAbsence(a) >= d);
+  const passees = toutes.filter(a => finAbsence(a) < d).reverse().slice(0, 15);
   const ligne = a => {
     const t = typeAbsence(a.type);
     return `<div class="item" data-act="ouvrir-absence" data-id="${esc(a.id)}">
       <span class="dot" style="--c:${esc(t.couleur)}"></span>
       <div class="what"><div class="title">${esc(nomCollab(a.collab))} · ${esc(t.nom)}</div>
-        <div class="meta">${esc(fmtJour(a.du))}${a.au && a.au !== a.du ? ` → ${esc(fmtJour(a.au))}` : ''}${a.portionDebut && a.portionDebut !== 'journee' ? ` · ${a.portionDebut === 'matin' ? 'matin' : 'après-midi'}` : ''}${a.heures ? ` · ${a.heures} h` : ''}</div></div>
+        <div class="meta">${a.rec ? `${esc(libelleRepetition(a.rec))} depuis le ${esc(fmtJour(a.du))}${a.au ? `, jusqu’au ${esc(fmtJour(a.au))}` : ''}` : a.sansFin && !a.au ? `depuis le ${esc(fmtJour(a.du))}, sans date de fin` : `${esc(fmtJour(a.du))}${a.au && a.au !== a.du ? ` → ${esc(fmtJour(a.au))}` : ''}`}${a.portionDebut && a.portionDebut !== 'journee' ? ` · ${a.portionDebut === 'matin' ? 'matin' : 'après-midi'}` : ''}${a.heures ? ` · ${a.heures} h` : ''}</div></div>
       ${a.source === 'bo' ? '<span class="pill">back office</span>' : ''}
       ${a.statut === 'demandee' ? `<button class="btn small" data-act="valider-absence" data-id="${esc(a.id)}">Valider</button>` : ''}
     </div>`;

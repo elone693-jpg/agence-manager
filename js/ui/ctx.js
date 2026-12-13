@@ -217,7 +217,7 @@ export const calendrier = {
   contenu() {
     const d = today();
     const r = store.reglages();
-    return buildIcs({ insts: insts(addDays(d, -14), addDays(d, 120)), absences: absences(), equipe: equipe(), categorie: cat,
+    return buildIcs({ insts: insts(addDays(d, -14), addDays(d, 120)), absences: absences(), fin: addDays(d, 120), equipe: equipe(), categorie: cat,
       nomsComplets: !!r.calendrier?.nomsComplets, rappelMinutes: r.rappelMinutes, fuseau: fuseau() });
   },
 };
