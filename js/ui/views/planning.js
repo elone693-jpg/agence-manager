@@ -16,7 +16,9 @@ export function render() {
   const mesTaches = toutes.filter(i => !i.externe);
   const weekendOccupe = mesTaches.some(i => isWeekend(i.date));
   const montrerWeekend = weekendOccupe || semaine.slice(5).includes(d);
-  const jours = mobile() ? [semaine.includes(ui.jour) ? ui.jour : lundi] : semaine.filter(x => montrerWeekend || !isWeekend(x));
+  const semaineMobile = mobile() && ui.vuePlanningMobile === 'semaine';
+  const joursSemaine = semaine.filter(x => montrerWeekend || !isWeekend(x));
+  const jours = mobile() && !semaineMobile ? [semaine.includes(ui.jour) ? ui.jour : lundi] : joursSemaine;
   const r = store.reglages();
   const seuil = r.seuilPresents ?? 0;
 
@@ -62,6 +64,25 @@ export function render() {
       }).join('')}</div>`;
   };
 
+  // iPhone, vue semaine : la grille horaire serait illisible sur 7 colonnes ; liste jour par jour à la place.
+  const ligneListe = i => {
+    const qui = (i.tache.collabs ?? []).map(id => nomCollab(id, true)).join(', ');
+    return `<div class="sem-ev${i.statut === 'fait' ? ' done' : ''}${i.externe ? ' ext' : ''}" style="--c:${esc(cat(i.tache.cat).couleur)}" ${attrOuvrir(i)}>
+      <span class="sem-h">${i.debut ? esc(fmtHeure(i.debut)) : 'Journée'}</span>
+      <span class="sem-t">${i.externe ? '📅 ' : i.statut === 'fait' ? '✓ ' : i.recurrent ? '↻ ' : ''}${esc(i.tache.titre)}${qui ? `<small> · ${esc(qui)}</small>` : ''}</span></div>`;
+  };
+  const listeSemaine = () => `<div class="sem-liste only-mobile">${joursSemaine.map(x => {
+    const evs = toutes.filter(i => i.date === x).sort((a, b) => (a.debut ? toMin(a.debut) : -1) - (b.debut ? toMin(b.debut) : -1));
+    const f = ferie(x);
+    return `<section class="card sem-jour${x === d ? ' today' : ''}">
+      <header class="row"><b>${esc(majuscule(nomJour(dow(x))))} ${esc(fmtCourt(x))}</b>${f ? `<span class="pill danger">${esc(f)}</span>` : ''}<span class="spacer"></span>
+        <button class="btn small ghost" data-act="nouvelle-tache" data-date="${x}" aria-label="Ajouter une tâche le ${esc(fmtCourt(x))}">+</button></header>
+      ${journee(x).replace(/<div class="ev-allday[\s\S]*?<\/div>/g, '')}
+      ${evs.length ? evs.map(ligneListe).join('') : '<div class="tiny faint">Rien de prévu</div>'}
+    </section>`;
+  }).join('')}</div>`;
+  const bascule = `<div class="seg only-mobile" role="group" aria-label="Affichage" style="margin-bottom:10px">${[['jour', 'Jour'], ['semaine', 'Semaine']].map(([v, n]) => `<button data-act="vue-planning" data-v="${v}" aria-pressed="${(ui.vuePlanningMobile ?? 'jour') === v}">${n}</button>`).join('')}</div>`;
+
   const strip = `<div class="daystrip only-mobile">${semaine.map(x => `<button data-act="choisir-jour" data-date="${x}" aria-pressed="${x === jours[0]}" class="${toutes.some(i => i.date === x) ? 'has' : ''}">
       <span style="text-transform:capitalize">${esc(nomJour(dow(x)).slice(0, 3))}</span><b>${Number(x.slice(8))}</b></button>`).join('')}</div>`;
   const jm = jours[0];
@@ -80,8 +101,8 @@ export function render() {
     <span class="small muted only-desktop">${mesTaches.filter(i => i.statut === 'fait').length}/${mesTaches.length} terminées</span>
     <button class="btn primary only-desktop" data-act="nouvelle-tache" data-date="${jours.includes(d) ? d : lundi}">+ Tâche</button>
   </div>
-  ${strip}${enteteMobile}
-  <div class="week" style="--cols:${jours.length};--hour:${HOUR}px">
+  ${bascule}${semaineMobile ? listeSemaine() : strip + enteteMobile}
+  <div class="week${semaineMobile ? ' only-desktop' : ''}" style="--cols:${jours.length};--hour:${HOUR}px">
     <div class="week-head"><div></div>${jours.map(enTete).join('')}</div>
     <div class="week-allday"><div class="tiny faint" style="padding:6px 4px;text-align:right">Journée</div>${jours.map(journee).join('')}</div>
     <div class="week-body" id="week-body">
@@ -127,7 +148,7 @@ function disposer(evs) {
 
 export function changerSemaine(delta) {
   if (delta === 0) { ui.semaine = mondayOf(today()); ui.jour = today(); return; } // « Aujourd'hui » : la semaine qui contient aujourd'hui
-  if (mobile()) { ui.jour = addDays(ui.jour, delta); ui.semaine = mondayOf(ui.jour); return; }
+  if (mobile() && ui.vuePlanningMobile !== 'semaine') { ui.jour = addDays(ui.jour, delta); ui.semaine = mondayOf(ui.jour); return; }
   ui.semaine = addDays(ui.semaine, delta);
   ui.jour = ui.semaine;
 }

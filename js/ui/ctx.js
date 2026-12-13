@@ -54,12 +54,18 @@ export const ui = {
   catsTaches: [],
   rechercheTaches: '',
   ongletEquipe: 'presence',
-  debutPresence: mondayOf(today0),
+  debutPresence: semaineParDefaut(today0),
+  // Affichages au choix (retenus d'une ouverture à l'autre) : planning iPhone jour/semaine,
+  // présence semaine/15 jours, planificateur mois/semaine.
+  vuePlanningMobile: 'jour',
+  plagePresence: '15j',
+  vuePlanif: 'mois',
   ...(lire(CLE_UI) ?? {}),
 };
 // Une réouverture le lendemain doit revenir sur la semaine en cours.
-if (ui.jour < today0) { ui.jour = today0; ui.semaine = semaineParDefaut(today0); ui.debutPresence = mondayOf(today0); }
-export const sauverUi = () => ecrire(CLE_UI, { filtreTaches: ui.filtreTaches, ongletEquipe: ui.ongletEquipe, catsTaches: ui.catsTaches });
+if (ui.jour < today0) { ui.jour = today0; ui.semaine = semaineParDefaut(today0); ui.debutPresence = semaineParDefaut(today0); }
+export const sauverUi = () => ecrire(CLE_UI, { filtreTaches: ui.filtreTaches, ongletEquipe: ui.ongletEquipe, catsTaches: ui.catsTaches,
+  vuePlanningMobile: ui.vuePlanningMobile, plagePresence: ui.plagePresence, vuePlanif: ui.vuePlanif });
 
 export const today = () => todayISO();
 export const equipe = () => store.list('equipe').sort((a, b) => (a.prenom + a.nom).localeCompare(b.prenom + b.nom, 'fr'));

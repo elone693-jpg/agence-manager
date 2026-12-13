@@ -2,10 +2,10 @@
 // selon la présence de chacun, à ajuster puis créer en un clic ; et moments à replanifier après une absence.
 
 import { esc, ICONES } from '../dom.js';
-import { ui, store, nomCollab, boRelie, bo, reglagesPlanif, collab, moi, absences, today } from '../ctx.js';
+import { ui, store, nomCollab, boRelie, bo, reglagesPlanif, collab, moi, absences, today, taches } from '../ctx.js';
 import { propositions, replanifications, moisParDefaut, collabsAPlanifier, dependances } from '../planif.js';
 import { ACTIVITES } from '../../core/planificateur.js';
-import { fmtJour, fmtHeure, fmtMois, toMin, toHHMM } from '../../core/dates.js';
+import { fmtJour, fmtHeure, fmtMois, toMin, toHHMM, addDays, mondayOf, isoWeek, fmtCourt, dow, nomJour } from '../../core/dates.js';
 import { vide, majuscule } from './commun.js';
 
 export const titre = () => 'Planifier';
@@ -70,11 +70,18 @@ export function render() {
     </td>`;
   };
 
+  const enSemaine = u.vuePlanif === 'semaine';
+  const lundi = enSemaine ? semaineCourante() : null;
+  const bascule = `<div class="seg" role="group" aria-label="Affichage">${[['mois', 'Mois'], ['semaine', 'Semaine']].map(([v, n]) => `<button data-act="vue-planif" data-v="${v}" aria-pressed="${(u.vuePlanif ?? 'mois') === v}">${n}</button>`).join('')}</div>`;
   return `
   <div class="plan-bar">
-    <button class="btn icon" data-act="planif-mois" data-delta="-1" aria-label="Mois précédent">${ICONES.gauche}</button>
+    ${enSemaine ? `<button class="btn icon" data-act="planif-semaine" data-delta="-7" aria-label="Semaine précédente">${ICONES.gauche}</button>
+    <h2 style="min-width:150px;text-align:center">${esc(fmtCourt(lundi))} – ${esc(fmtCourt(addDays(lundi, 4)))} <span class="pill">S${isoWeek(lundi)}</span></h2>
+    <button class="btn icon" data-act="planif-semaine" data-delta="7" aria-label="Semaine suivante">${ICONES.droite}</button>`
+    : `<button class="btn icon" data-act="planif-mois" data-delta="-1" aria-label="Mois précédent">${ICONES.gauche}</button>
     <h2 style="min-width:150px;text-align:center">${esc(majuscule(fmtMois(`${mois}-01`)))}</h2>
-    <button class="btn icon" data-act="planif-mois" data-delta="1" aria-label="Mois suivant">${ICONES.droite}</button>
+    <button class="btn icon" data-act="planif-mois" data-delta="1" aria-label="Mois suivant">${ICONES.droite}</button>`}
+    ${bascule}
     <span class="spacer"></span>
     ${aCreer.length ? `<button class="btn primary" data-act="planif-creer">Créer ${aCreer.length} rendez-vous</button>` : props.length ? '<span class="pill ok">Tout est planifié</span>' : ''}
   </div>
@@ -93,6 +100,7 @@ export function render() {
     </div>`).join('')}</div>
   </section>` : ''}
 
+  ${enSemaine ? vueSemaine(lundi, props, collabs) : ''}
   <section class="card" style="margin-bottom:16px">
     <div class="row" style="gap:16px;align-items:flex-end">
       <label class="check"><input type="checkbox" data-change="planif-act" data-a="de" ${p.activites.includes('de') ? 'checked' : ''}> Doubles écoutes</label>
@@ -109,7 +117,7 @@ export function render() {
       : 'Présences prises en compte : absences saisies dans AgenceManager et votre agenda. <a href="#/reglages">Reliez l’outil back office</a> pour ajouter ses absences et les jours de back office.'}</p>
   </section>
 
-  <section class="card">
+  <section class="card"${enSemaine ? ' hidden' : ''}>
     ${collabs.length && p.activites.length ? `<div class="presence"><table class="planif">
       <thead><tr><th>Collaborateur</th>${p.activites.map(a => `<th>${esc(ACTIVITES[a].titre)}</th>`).join('')}</tr></thead>
       <tbody>${collabs.map(c => `<tr><td><b>${esc(c.prenom)} ${esc(c.nom ?? '')}</b><div class="tiny faint">${esc(c.poste || '')}</div></td>${p.activites.map(a => cellule(c, a)).join('')}</tr>`).join('')}</tbody>
@@ -119,6 +127,66 @@ export function render() {
     </details>
     <p class="tiny faint" style="margin:10px 0 0">Ordre de préférence : début de mois sans back office, puis reste du mois, puis jours de back office en dernier recours ; jamais pendant une absence ni sur un de vos rendez-vous. Les entretiens mensuels commencent tous à l’heure indiquée${p.heureEM ? ` (${esc(fmtHeure(p.heureEM))})` : ''} : un seul par jour, et un jour où cette heure est prise est sauté. Si une absence tombe ensuite sur un moment prévu, il est proposé à la date libre la plus proche, avant ou après, dans le même mois, ou à défaut en début de mois suivant (il compte alors toujours pour son mois d’origine). En cas de long arrêt maladie ou maternité (${esc(String(p.seuilLongArret ?? 15))} jours ou plus, prolongations comprises ; les congés payés ne comptent pas), il n’est pas reporté : l’outil propose de l’abandonner. La double écoute et l’entretien d’une même personne sont placés des jours différents quand c’est possible.</p>
   </section>`;
+}
+
+// ---------- Vue semaine ----------
+// Lundi affiché : dans le mois planifié (semaine en cours si c'est le mois courant, sinon sa première semaine).
+function semaineCourante() {
+  const u = etatUi();
+  const jeudi = l => addDays(l, 3).slice(0, 7);
+  if (!u.semainePlanif || jeudi(u.semainePlanif) !== u.moisPlanif) {
+    const auj = today();
+    // Le week-end, on montre la semaine qui vient (comme le Planning).
+    const ref = dow(auj) >= 5 ? addDays(mondayOf(auj), 7) : mondayOf(auj);
+    u.semainePlanif = ref.startsWith(u.moisPlanif) || addDays(ref, 3).startsWith(u.moisPlanif) ? ref : mondayOf(addDays(`${u.moisPlanif}-01`, 3));
+    if (jeudi(u.semainePlanif) !== u.moisPlanif) u.semainePlanif = addDays(u.semainePlanif, 7);
+  }
+  return u.semainePlanif;
+}
+
+// Du lundi au vendredi : moments déjà créés, moments proposés (pas encore créés), absences et back office du jour.
+function vueSemaine(lundi, props, collabs) {
+  const deps = dependances();
+  const jours = Array.from({ length: 5 }, (_, i) => addDays(lundi, i));
+  const OBLIG = Object.fromEntries(Object.values(ACTIVITES).map(a => [a.oblig, a]));
+  // Une semaine à cheval sur deux mois : les propositions de l'autre mois sont calculées telles quelles.
+  const autres = [...new Set(jours.map(x => x.slice(0, 7)))].filter(m => m !== etatUi().moisPlanif).flatMap(m => propositions(m));
+  const proposes = [...props.filter(x => !x.retire), ...autres].filter(x => x.statut === 'propose' && x.date);
+  const prenom = id => nomCollab(id, true);
+  const portion = v => (v === 'matin' ? ' (mat.)' : v === 'apresmidi' ? ' (ap.-m.)' : '');
+  const jour = x => {
+    const crees = taches().filter(t => OBLIG[t.oblig] && t.statut !== 'annule' && t.date === x)
+      .map(t => ({ h: t.debut ?? '', titre: OBLIG[t.oblig].titre, qui: (t.collabs ?? []).map(prenom).join(', '), id: t.id, fait: t.statut === 'fait' }));
+    const props = proposes.filter(q => q.date === x).map(q => ({ h: q.debut, titre: ACTIVITES[q.activite].titre, qui: prenom(q.collab), propose: true }));
+    const items = [...crees, ...props].sort((a, b) => toMin(a.h || '00:00') - toMin(b.h || '00:00'));
+    const abs = collabs.map(c => [c, deps.absence(c.id, x)]).filter(([, v]) => v).map(([c, v]) => esc(c.prenom) + portion(v));
+    const vous = deps.absenceManager(x);
+    const enBO = collabs.filter(c => deps.service(c.id, x)).map(c => esc(c.prenom));
+    const ferie = !deps.estOuvre(x);
+    return `<section class="card sem-jour${x === today() ? ' today' : ''}">
+      <header class="row"><b>${esc(majuscule(nomJour(dow(x))))} ${esc(fmtCourt(x))}</b>${ferie ? '<span class="pill danger">non ouvré</span>' : ''}</header>
+      ${vous ? `<div class="abs-line low">Vous : absent(e)${portion(vous)}</div>` : ''}
+      ${abs.length ? `<div class="abs-line">Absents : ${abs.join(', ')}</div>` : ''}
+      ${enBO.length ? `<div class="tiny muted" style="margin:2px 0"><span class="bo-tag">BO</span> ${enBO.join(', ')}</div>` : ''}
+      ${items.length ? items.map(i => `<div class="sem-ev${i.propose ? ' propose' : ''}${i.fait ? ' done' : ''}" style="--c:var(--acc)" ${i.id ? `data-act="ouvrir-tache" data-id="${esc(i.id)}" data-occ=""` : 'title="Proposé : à créer depuis la vue Mois"'}>
+        <span class="sem-h">${i.h ? esc(fmtHeure(i.h)) : '–'}</span>
+        <span class="sem-t">${esc(i.titre)}<small> · ${esc(i.qui)}${i.propose ? ' · proposé' : ''}</small></span></div>`).join('') : '<div class="tiny faint">Aucun moment</div>'}
+    </section>`;
+  };
+  return `<div class="sem-grille" style="margin-bottom:16px">${jours.map(jour).join('')}</div>
+  <p class="tiny faint" style="margin:-6px 0 16px">Trait plein : rendez-vous créé (cliquez pour l’ouvrir). Pointillés : proposé, pas encore créé ; ajustez-le et créez-le depuis la vue Mois.</p>`;
+}
+
+export function changerVue(v) {
+  etatUi().vuePlanif = v;
+  ui.vuePlanif = v;
+}
+
+export function changerSemaine(delta) {
+  const u = etatUi();
+  u.semainePlanif = addDays(semaineCourante(), delta);
+  const mois = addDays(u.semainePlanif, 3).slice(0, 7);
+  if (mois !== u.moisPlanif) { u.moisPlanif = mois; u.planifEdits = {}; u.planifRetires = {}; }
 }
 
 // ---------- Actions ----------

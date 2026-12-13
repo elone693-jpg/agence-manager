@@ -1,7 +1,7 @@
 import { esc, ICONES } from '../dom.js';
-import { ui, store, today, equipe, absences, nomCollab, serviceBO, boRelie, moi } from '../ctx.js';
+import { ui, store, today, equipe, absences, nomCollab, serviceBO, boRelie, moi, semaineParDefaut } from '../ctx.js';
 import { vide } from './commun.js';
-import { addDays, dow, fmtCourt, fmtJour, isWeekend, ferie } from '../../core/dates.js';
+import { addDays, dow, fmtCourt, fmtJour, isWeekend, ferie, isoWeek } from '../../core/dates.js';
 import { absencesLe, actifLe, heuresFormation, initiales, nomComplet, presence, typeAbsence } from '../../core/equipe.js';
 import { TYPES_ABSENCE } from '../../core/defaults.js';
 import { teinteCollab } from '../palette.js';
@@ -26,7 +26,8 @@ function grille() {
   const d = today();
   const debut = ui.debutPresence;
   const jours = [];
-  for (let x = debut; jours.length < 15; x = addDays(x, 1)) if (!isWeekend(x)) jours.push(x);
+  const nb = ui.plagePresence === 'semaine' ? 5 : 15;
+  for (let x = debut; jours.length < nb; x = addDays(x, 1)) if (!isWeekend(x)) jours.push(x);
   const fin = jours.at(-1);
   // Vous apparaissez en tête (même si votre fiche est inactive), sans compter dans l'effectif.
   const membres = [...equipe().filter(c => c.id === moi()), ...equipe().filter(c => c.id !== moi() && jours.some(x => actifLe(c, x)))];
@@ -49,8 +50,10 @@ function grille() {
       <button class="btn icon" data-act="presence" data-delta="-7" aria-label="Précédent">${ICONES.gauche}</button>
       <button class="btn" data-act="presence" data-delta="0">Aujourd’hui</button>
       <button class="btn icon" data-act="presence" data-delta="7" aria-label="Suivant">${ICONES.droite}</button>
-      <h2>${esc(fmtCourt(debut))} – ${esc(fmtCourt(fin))}</h2>
-      <span class="spacer"></span><span class="small muted">Seuil : ${seuil} présent(s)</span>
+      <h2>${esc(fmtCourt(debut))} – ${esc(fmtCourt(fin))}${ui.plagePresence === 'semaine' ? ` <span class="pill">S${isoWeek(debut)}</span>` : ''}</h2>
+      <span class="spacer"></span>
+      <div class="seg" role="group" aria-label="Période">${[['semaine', 'Semaine'], ['15j', '15 jours']].map(([v, n]) => `<button data-act="plage-presence" data-v="${v}" aria-pressed="${(ui.plagePresence ?? '15j') === v}">${n}</button>`).join('')}</div>
+      <span class="small muted">Seuil : ${seuil} présent(s)</span>
     </div>
     <div class="presence"><table>
       <thead><tr><th></th>${jours.map(x => `<th class="${x === d ? 'today' : ''}" title="${esc(fmtJour(x))}">${'LMMJV'[dow(x)]}<br><span style="color:var(--text)">${Number(x.slice(8))}</span></th>`).join('')}</tr></thead>
@@ -102,5 +105,5 @@ function listeAbsences() {
 }
 
 export function deplacerPresence(delta) {
-  ui.debutPresence = delta === 0 ? addDays(today(), -dow(today())) : addDays(ui.debutPresence, delta);
+  ui.debutPresence = delta === 0 ? semaineParDefaut(today()) : addDays(ui.debutPresence, delta);
 }

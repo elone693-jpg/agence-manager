@@ -274,6 +274,20 @@ details > summary { min-height: 44px; display: flex; align-items: center; font-w
 .ev-allday { font-size: 13px; font-weight: 700; padding: 3px 7px; border-radius: 7px; background: color-mix(in srgb, var(--c) 16%, var(--p)); border-left: 4px solid var(--c); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .daystrip { display: none; }
 .mobile-day { display: none; }
+/* Vue semaine en liste (iPhone) et semaine du planificateur */
+.sem-liste { display: grid; gap: 10px; }
+.sem-jour { padding: 10px 12px; }
+.sem-jour.today { border-color: var(--acc); }
+.sem-jour header { margin-bottom: 6px; }
+.sem-ev { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; margin-top: 4px; border-radius: 8px; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 12%, var(--p)); cursor: pointer; font-size: 14px; }
+.sem-ev.ext { --c: var(--zero); background: repeating-linear-gradient(135deg, var(--p2) 0 6px, var(--p) 6px 12px); border-left-style: dashed; }
+.sem-ev.done { opacity: .55; } .sem-ev.done .sem-t { text-decoration: line-through; }
+.sem-ev.propose { background: var(--p); border-left-style: dashed; }
+.sem-h { flex: none; width: 52px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sem-t { min-width: 0; font-weight: 700; }
+.sem-t small { color: var(--mut); font-weight: 600; }
+.sem-grille { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 860px) { .sem-grille { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Équipe ---------- */
 .presence { overflow-x: auto; }
@@ -387,3 +401,6 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
 /* Barre de titre masquée : les boutons de fenêtre se posent sur le bandeau, au-dessus du titre. */
 .bureau .top { padding-top: 40px; }
 .bureau .band { -webkit-user-select: none; user-select: none; }
+.sem-jour .abs-line { white-space: normal; }
+.sem-grille .sem-ev { flex-direction: column; gap: 0; }
+.sem-grille .sem-h { width: auto; font-size: 13px; }
