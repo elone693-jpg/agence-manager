@@ -13,9 +13,10 @@ import * as vAValider from './ui/views/avalider.js';
 import * as vReglages from './ui/views/reglages.js';
 import * as vPlanifier from './ui/views/planifier.js';
 import * as vBackoffice from './ui/views/backoffice.js';
+import * as vBoAnalyses from './ui/views/boAnalyses.js';
 import { boActif } from './ui/bo.js';
 import { ouvrirJourBO } from './ui/formsBO.js';
-import { imprimerMois } from './ui/impressionBO.js';
+import { imprimerMois, imprimerBureaux } from './ui/impressionBO.js';
 import { analyser } from './core/voix.js';
 import { creneauLibre } from './core/agenda.js';
 import { proposerCorrespondances } from './core/backoffice.js';
@@ -275,6 +276,10 @@ const ACTIONS = {
     toast(`Nouvel ordre de passage appliqué à partir du ${fmtJour(depuis)}.`);
   },
   'bo-imprimer-mois': el => imprimerMois(el.dataset.mois),
+  'bo-imprimer-bureaux': el => imprimerBureaux(el.dataset.mois),
+  'bo-periode-equite': el => { vBoAnalyses.choisirPeriode('equite', el.dataset.v); rendre(); },
+  'bo-periode-activite': el => { vBoAnalyses.choisirPeriode('activite', el.dataset.v); rendre(); },
+  'bo-jour-bureaux': el => { vBoAnalyses.choisirJourBureaux(el.dataset.date); rendre(); },
   'jumeler-afficher': () => afficherCodeJumelage(),
   'jumeler-scanner': () => scannerJumelage(),
   capture: () => ouvrirCapture(),

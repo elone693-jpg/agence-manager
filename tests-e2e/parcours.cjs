@@ -224,6 +224,18 @@ async function deplacerParBouton(page, selecteur) {
       await mac.click('[data-act="bo-ordre-annuler"]'); await mac.waitForTimeout(250);
       verifier(await mac.locator('[data-act="bo-ordre-appliquer"]').count() === 0, 'brouillon resté');
     });
+    await etape('Mac : sous-vues Bureaux, Équité, Activité sans erreur', async () => {
+      await aller(mac, 'backoffice');
+      await mac.click('[data-act="bo-sousvue"][data-v="bureaux"]'); await mac.waitForTimeout(250);
+      verifier(await mac.locator('svg.bo-plan').count() === 1, 'plan des bureaux absent');
+      await mac.click('[data-act="bo-sousvue"][data-v="equite"]'); await mac.waitForTimeout(250);
+      verifier(await mac.locator('.bo-equite tbody tr').count() === 5, `équité : ${await mac.locator('.bo-equite tbody tr').count()} lignes`);
+      await mac.click('[data-act="bo-sousvue"][data-v="activite"]'); await mac.waitForTimeout(250);
+      const tuile = mac.locator('.bo-tuile').first();
+      verifier((await tuile.innerText()).includes('Jours saisis'), 'tuile Jours saisis absente');
+      verifier(Number((await tuile.locator('b').innerText()).trim()) >= 1, 'aucun jour saisi');
+      await mac.click('[data-act="bo-sousvue"][data-v="planning"]'); await mac.waitForTimeout(150);
+    });
     await etape('Mac : aucune erreur JavaScript sur tout le parcours', async () => verifier(!mac.erreurs.length, mac.erreurs.join(' | ')));
 
     // ---------- iPhone ----------

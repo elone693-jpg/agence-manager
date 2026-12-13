@@ -429,3 +429,26 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
 .bo-cal summary { cursor: pointer; font-weight: 700; }
 .bo-grille .sem-jour header { flex-wrap: nowrap; gap: 6px; }
 .bo-grille .sem-jour header .btn { padding: 0 8px; }
+.bo-plan { width: 100%; max-height: 520px; display: block; }
+.bo-plan .bo-mur { fill: var(--p); stroke: var(--ln); stroke-width: 2; }
+.bo-plan .bo-piece rect { fill: var(--p2); stroke: var(--ln); }
+.bo-plan text { fill: var(--mut); font: 600 15px var(--f); }
+.bo-plan .bo-bureau rect { fill: var(--p); stroke: var(--ln); stroke-width: 2; }
+.bo-plan .bo-bureau.occ rect { fill: color-mix(in srgb, var(--c) 22%, var(--p)); stroke: var(--c); }
+.bo-plan .bo-bureau.bo rect { fill: color-mix(in srgb, var(--acc) 25%, var(--p)); stroke: var(--acc); stroke-width: 3; }
+.bo-plan .bo-bureau.renfort rect { stroke-dasharray: 8 6; }
+.bo-plan .bo-bureau.hors rect { fill: var(--p2); opacity: .6; }
+.bo-plan .n { font-size: 22px; font-weight: 800; fill: var(--ink); }
+.bo-plan .qui { font-size: 20px; font-weight: 800; fill: var(--ink); }
+.bo-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bo-table th, .bo-table td { padding: 6px 8px; border-bottom: 1px solid var(--ln); text-align: left; }
+.bo-table td.num { font-variant-numeric: tabular-nums; }
+.bo-barre { display: inline-flex; align-items: center; gap: 6px; }
+.bo-barre i { display: inline-block; height: 10px; border-radius: 5px; }
+.bo-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.bo-tuile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; }
+.bo-tuile b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.bo-graphes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.bo-graphe svg { width: 100%; }
+.bo-graphe .gl { stroke: var(--ln); }
+.bo-graphe .ax { fill: var(--mut); font: 600 10px var(--f); }
