@@ -25,7 +25,8 @@ export function convertirBO(payload, { correspondance = {}, collabsAM = [] } = {
 
   const collabs = membres.map((m, i) => {
     const id = vers(m.id);
-    const bo = { rotation: true, ordre: i + 1, eviter: m.eviter ?? [], debut: m.debut ?? '', fin: m.fin ?? '', couleur: m.couleur ?? null };
+    // L'inactivité dans le back office passe dans bo.rotation : une fiche AgenceManager reliée reste active à l'agence.
+    const bo = { rotation: m.actif !== false, ordre: i + 1, eviter: m.eviter ?? [], debut: m.debut ?? '', fin: m.fin ?? '', couleur: m.couleur ?? null };
     if (m.doublure?.tuteur) bo.doublure = { tuteur: vers(m.doublure.tuteur), jusqu: m.doublure.jusqu ?? '' };
     if (parId[id]) return { ...parId[id], bo };
     rapport.crees.push(id);

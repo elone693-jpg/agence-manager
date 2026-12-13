@@ -15,12 +15,14 @@ export const typeAbsence = id => TYPES_ABSENCE.find(t => t.id === id) ?? TYPES_A
 export const actifLe = (c, date) => c.actif !== false && (!c.entree || c.entree <= date) && (!c.sortie || c.sortie >= date);
 
 // Absences effectives un jour donné, avec la portion concernée ce jour-là.
+// Dernier jour d'une absence. au vide : un seul jour, sauf absence répétée ou marquée sans fin
+// (long arrêt sans date de retour), qui court indéfiniment.
+export const finAbsence = a => a.au || (a.rec || a.sansFin ? '9999-12-31' : a.du);
+
 export function absencesLe(absences, date, { inclureDemandees = true } = {}) {
   const out = [];
   for (const a of absences) {
-    // au vide : un seul jour, sauf absence répétée ou marquée sans fin (long arrêt sans date de retour).
-    const fin = a.au || (a.rec || a.sansFin ? '9999-12-31' : a.du);
-    if (!a.du || a.du > date || fin < date) continue;
+    if (!a.du || a.du > date || finAbsence(a) < date) continue;
     if (a.statut === 'refusee' || (!inclureDemandees && a.statut === 'demandee')) continue;
     if (a.rec) {
       if (!recurrenceValide(a.rec, a.du, date)) continue;
@@ -63,8 +65,8 @@ export function heuresFormation(absences, collabId, annee) {
 // types : ne compter que ces types d'absence (ex. ['maladie', 'maternite']) ; par défaut toutes les absences.
 export function dureeAbsenceContinue(absences, collab, date, estOuvre, types = null) {
   const blocs = absences
-    .filter(a => a.collab === collab && a.du && a.statut !== 'refusee' && typeAbsence(a.type).absent && (!types || types.includes(a.type)))
-    .map(a => [a.du, a.au || a.du]).sort((x, y) => x[0].localeCompare(y[0]));
+    .filter(a => a.collab === collab && a.du && !a.rec && a.statut !== 'refusee' && typeAbsence(a.type).absent && (!types || types.includes(a.type)))
+    .map(a => [a.du, finAbsence(a)]).sort((x, y) => x[0].localeCompare(y[0]));
   const fusion = [];
   for (const [du, au] of blocs) {
     const der = fusion.at(-1);

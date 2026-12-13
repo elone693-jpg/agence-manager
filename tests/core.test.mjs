@@ -276,3 +276,11 @@ test('absence sans date de fin ni répétition : un seul jour (inchangé)', () =
   assert.equal(absencesLe(l, '2026-10-05').length, 1);
   assert.equal(absencesLe(l, '2026-10-06').length, 0);
 });
+test('durée d’absence continue : un arrêt sans fin est un long arrêt', () => {
+  const abs = [{ collab: 'm', type: 'maladie', statut: 'validee', du: '2026-12-07', au: '', sansFin: true }];
+  assert.ok(dureeAbsenceContinue(abs, 'm', '2026-12-10', () => true, ['maladie']) >= 365);
+});
+test('durée d’absence continue : une absence répétée n’est pas un arrêt continu', () => {
+  const abs = [{ collab: 'm', type: 'maladie', statut: 'validee', du: '2026-12-02', au: '', rec: { freq: 'hebdo', jours: [2], tous: 1 } }];
+  assert.equal(dureeAbsenceContinue(abs, 'm', '2026-12-09', () => true, ['maladie']), 0);
+});
