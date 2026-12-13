@@ -140,6 +140,9 @@ const ACTIONS = {
   'plage-presence': el => { choisirVue('plagePresence', el.dataset.v); rendre(); },
   'vue-planif': el => { choisirVue('vuePlanif', el.dataset.v); rendre(); },
   'planif-semaine': el => { vPlanifier.changerSemaine(Number(el.dataset.delta)); rendre(); },
+  'sem-choisir': el => { vPlanifier.choisirDeplacement({ k: el.dataset.k, id: el.dataset.id }); rendre(); },
+  'sem-annuler': () => { vPlanifier.annulerDeplacement(); rendre(); },
+  'sem-deposer': el => deposerSemaine(ui.semDeplacer, el.dataset.date),
   presence: el => { vEquipe.deplacerPresence(Number(el.dataset.delta)); rendre(); },
   'nouveau-collab': () => ouvrirCollab(),
   'ouvrir-collab': el => ouvrirCollab({ id: el.dataset.id }),
@@ -508,6 +511,38 @@ sync.nouvellesDictees = n => toast(`${n} dictée(s) reçue(s) de la montre`, { a
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { rendre(); planifierSync(300); } });
 window.addEventListener('online', () => planifierSync(300));
 setInterval(() => { if (document.visibilityState === 'visible') sync.lancer(); }, 60000);
+
+// ---------- Planifier, vue semaine : déplacer un moment d'un jour à l'autre ----------
+function deposerSemaine(cible, date) {
+  if (!cible || !date) return;
+  const r = vPlanifier.deplacer(cible, date);
+  rendre();
+  if (r.message) toast(r.message, { duree: r.message.includes('Attention') ? 7000 : 4000, ...(r.annuler ? { action: 'Annuler', onAction: () => { r.annuler(); rendre(); } } : {}) });
+}
+// Glisser-déposer (Mac) : même effet que ⇄ puis « Déplacer ici ».
+let glisse = null;
+document.addEventListener('dragstart', e => {
+  const el = e.target.closest?.('[data-drag]');
+  if (!el) return;
+  glisse = { k: el.dataset.k, id: el.dataset.id };
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', el.dataset.k || el.dataset.id);
+});
+document.addEventListener('dragover', e => {
+  const jour = glisse && e.target.closest?.('.sem-jour[data-date]');
+  if (!jour) return;
+  e.preventDefault();
+  document.querySelectorAll('.sem-jour.survol').forEach(x => x !== jour && x.classList.remove('survol'));
+  jour.classList.add('survol');
+});
+document.addEventListener('drop', e => {
+  const jour = glisse && e.target.closest?.('.sem-jour[data-date]');
+  if (!jour) return;
+  e.preventDefault();
+  const cible = glisse; glisse = null;
+  deposerSemaine(cible, jour.dataset.date);
+});
+document.addEventListener('dragend', () => { glisse = null; document.querySelectorAll('.sem-jour.survol').forEach(x => x.classList.remove('survol')); });
 
 // ---------- Démarrage ----------
 // App Mac (artefact Claude installé) : réseau, menus, Dock ; rien sur le site web.

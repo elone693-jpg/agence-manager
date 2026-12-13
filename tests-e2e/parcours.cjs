@@ -34,6 +34,30 @@ const aller = async (page, ecran) => { await page.goto(`${URL}#/${ecran}`); awai
 const titre = page => page.locator('.plan-bar h2').first().innerText();
 const actif = (page, act) => page.locator(`[data-act="${act}"][aria-pressed="true"]`).first().innerText();
 
+// Point 4 : semaine de Planifier avec au moins un moment déplaçable (on avance de semaine si besoin).
+async function semaineAvecMoment(page, selecteur) {
+  await aller(page, 'planifier');
+  if (await actif(page, 'vue-planif') !== 'Semaine') { await page.click('[data-act="vue-planif"][data-v="semaine"]'); await page.waitForTimeout(250); }
+  // On cherche de 2 semaines avant à 4 semaines après la semaine affichée.
+  const pas = async d => { await page.click(`[data-act="planif-semaine"][data-delta="${d}"]`); await page.waitForTimeout(250); };
+  if (!(await page.locator(selecteur).count())) { await pas(-7); await pas(-7); }
+  for (let i = 0; i < 6 && !(await page.locator(selecteur).count()); i++) await pas(7);
+  verifier(await page.locator(selecteur).count() > 0, 'aucun moment déplaçable sur 6 semaines');
+}
+// Déplace par ⇄ puis « Déplacer ici » vers un autre jour ; renvoie [jour de départ, jour d'arrivée].
+async function deplacerParBouton(page, selecteur) {
+  const ev = page.locator(selecteur).first();
+  const depart = await ev.evaluate(e => e.closest('.sem-jour').dataset.date);
+  const nomCible = await ev.evaluate(e => e.dataset.k || e.dataset.id);
+  await ev.locator('[data-act="sem-choisir"]').click(); await page.waitForTimeout(200);
+  const ici = page.locator(`.sem-jour:not([data-date="${depart}"]) [data-act="sem-deposer"]`).first();
+  const arrivee = await ici.getAttribute('data-date');
+  await ici.click(); await page.waitForTimeout(300);
+  const ou = await page.locator(`[data-drag][data-k="${nomCible}"], [data-drag][data-id="${nomCible}"]`).first().evaluate(e => e.closest('.sem-jour').dataset.date);
+  verifier(ou === arrivee, `attendu le ${arrivee}, trouvé le ${ou}`);
+  return [depart, arrivee];
+}
+
 (async () => {
   const serveur = spawn(process.execPath, [path.join(__dirname, '..', 'scripts', 'serve.mjs'), String(PORT)], { stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 800));
@@ -81,6 +105,24 @@ const actif = (page, act) => page.locator(`[data-act="${act}"][aria-pressed="tru
       await mac.click('[data-act="plage-presence"][data-v="semaine"]'); await mac.waitForTimeout(200);
       verifier(await mac.locator('.presence thead th').count() === 6, 'il faut 5 jours + la colonne des noms');
     });
+    await etape('Mac : semaine de Planifier, déplacer une proposition (⇄ puis Déplacer ici)', async () => {
+      await semaineAvecMoment(mac, '.sem-ev.propose[data-k]');
+      await deplacerParBouton(mac, '.sem-ev.propose[data-k]');
+      verifier(/Proposition déplacée/.test(await mac.locator('.toast').last().innerText()), 'pas de message de confirmation');
+    });
+    await etape('Mac : glisser un rendez-vous créé vers un autre jour, puis Annuler', async () => {
+      await semaineAvecMoment(mac, '.sem-ev[data-id]');
+      const ev = mac.locator('.sem-ev[data-id]').first();
+      const id = await ev.getAttribute('data-id');
+      const depart = await ev.evaluate(e => e.closest('.sem-jour').dataset.date);
+      const cible = mac.locator(`.sem-jour:not([data-date="${depart}"])`).first();
+      const arrivee = await cible.getAttribute('data-date');
+      await ev.dragTo(cible); await mac.waitForTimeout(300);
+      const date = () => mac.evaluate(async i => (await import('/js/ui/ctx.js')).store.get('taches', i).date, id);
+      verifier(await date() === arrivee, `date ${await date()} au lieu de ${arrivee}`);
+      await mac.locator('.toast button').last().click(); await mac.waitForTimeout(300);
+      verifier(await date() === depart, 'Annuler n’a pas remis la date');
+    });
     await etape('Mac : aucune erreur JavaScript sur tout le parcours', async () => verifier(!mac.erreurs.length, mac.erreurs.join(' | ')));
 
     // ---------- iPhone ----------
@@ -115,6 +157,10 @@ const actif = (page, act) => page.locator(`[data-act="${act}"][aria-pressed="tru
       await iphone.click('[data-act="vue-planning"][data-v="jour"]'); await iphone.waitForTimeout(200);
       verifier(await iphone.locator('.daystrip button').count() === 7, 'barre des 7 jours absente');
       await iphone.click('[data-act="vue-planning"][data-v="semaine"]'); await iphone.waitForTimeout(200);
+    });
+    await etape('iPhone : semaine de Planifier, déplacer une proposition (⇄ puis Déplacer ici)', async () => {
+      await semaineAvecMoment(iphone, '.sem-ev.propose[data-k]');
+      await deplacerParBouton(iphone, '.sem-ev.propose[data-k]');
     });
     await etape('iPhone : aucune erreur JavaScript sur tout le parcours', async () => verifier(!iphone.erreurs.length, iphone.erreurs.join(' | ')));
   } finally {
