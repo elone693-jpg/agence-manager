@@ -4,6 +4,7 @@
 import { store, today, insts, absences, estOuvre, equipeActive, serviceBO, boRelie, reglagesPlanif, taches, moi } from './ctx.js';
 import { proposerMois, aReplanifier, ACTIVITES } from '../core/planificateur.js';
 import { absencesLe, dureeAbsenceContinue } from '../core/equipe.js';
+import { occurrencesAReplanifier } from '../core/recurrentes.js';
 import { addDays, toMin } from '../core/dates.js';
 
 const OBLIG_ACT = Object.fromEntries(Object.values(ACTIVITES).map(a => [a.oblig, a.id]));
@@ -80,4 +81,11 @@ export function replanifications() {
     .map(t => ({ id: t.id, collab: t.collabs[0], activite: OBLIG_ACT[t.oblig], date: t.date, debut: t.debut, fin: t.fin || t.debut, titre: t.titre, moisRattache: t.moisRattache }));
   if (!liste.length) return [];
   return aReplanifier(liste, { ...dependances(), joursPris, depuis: addDays(d, 1) });
+}
+
+// Occurrences de tâches répétées (90 jours) qui tombent pendant votre absence, ou celle de tous les
+// collaborateurs concernés : une autre date est proposée entre l'occurrence précédente et la suivante.
+export function occurrencesADeplacer() {
+  const d = today();
+  return occurrencesAReplanifier(taches(), { ...dependances(), depuis: addDays(d, 1), jusqua: addDays(d, 90) });
 }

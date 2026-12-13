@@ -3,7 +3,7 @@
 
 import { esc, ICONES } from '../dom.js';
 import { ui, store, nomCollab, boRelie, bo, reglagesPlanif, collab, moi, absences, today, taches } from '../ctx.js';
-import { propositions, replanifications, moisParDefaut, collabsAPlanifier, dependances } from '../planif.js';
+import { propositions, replanifications, occurrencesADeplacer, moisParDefaut, collabsAPlanifier, dependances } from '../planif.js';
 import { ACTIVITES } from '../../core/planificateur.js';
 import { fmtJour, fmtHeure, fmtMois, toMin, toHHMM, addDays, mondayOf, isoWeek, fmtCourt, dow, nomJour } from '../../core/dates.js';
 import { vide, majuscule } from './commun.js';
@@ -67,6 +67,7 @@ export function render() {
   const props = propositionsAjustees();
   const aCreer = props.filter(x => x.statut === 'propose' && x.date && !x.retire);
   const repl = replanifications();
+  const reps = occurrencesADeplacer();
   const collabs = collabsAPlanifier();
   const exclus = new Set(p.exclus);
   const tous = store.list('equipe').filter(c => c.actif !== false);
@@ -119,6 +120,22 @@ export function render() {
       ${r.proposition?.moisSuivant ? `<span class="pill warn">Reporté en ${esc(fmtMois(r.proposition.date))}, compte pour ${esc(fmtMois(r.proposition.moisRattache))}</span>` : ''}
       <button class="btn small" data-act="ouvrir-tache" data-id="${esc(r.tache.id)}" data-occ="">Ouvrir</button>
     </div>`).join('')}</div>
+  </section>` : ''}
+
+  ${reps.length ? `<section class="card" style="margin-bottom:16px;border-color:var(--warn)">
+    <header><h2>Tâches répétées sur une absence <span class="pill warn">${reps.length}</span></h2><span class="small muted">Seule l’occurrence concernée bouge ; la série reste inchangée</span></header>
+    <div class="list">${reps.map(r => {
+      const qui = (r.tache.collabs ?? []).map(c => nomCollab(c, true)).join(', ');
+      const attrs = `data-id="${esc(r.tache.id)}" data-occ="${r.date}"`;
+      return `<div class="item" style="cursor:default;flex-wrap:wrap">
+      <div class="what" style="min-width:200px"><div class="title">${ICONES.repete.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px"')} ${esc(r.tache.titre)}</div>
+        <div class="meta">${esc(fmtJour(r.date))}${r.tache.debut ? ` · ${esc(fmtHeure(r.tache.debut))}` : ''}${qui ? ` — ${esc(qui)}` : ''} : ${esc(r.raison)}</div></div>
+      ${r.proposition
+        ? `<button class="btn small primary" data-act="occ-deplacer" ${attrs} data-date="${r.proposition.date}">Déplacer au ${esc(fmtJour(r.proposition.date))}${r.tache.debut ? ` · ${esc(fmtHeure(r.tache.debut))}` : ''}</button>`
+        : `<span class="pill danger">Aucune date libre entre le ${esc(fmtCourt(r.bornes[0]))} et le ${esc(fmtCourt(r.bornes[1]))}</span>`}
+      <button class="btn small${r.proposition ? '' : ' primary'}" data-act="occ-annuler" ${attrs}>Annuler cette fois</button>
+      <button class="btn small ghost" data-act="ouvrir-tache" ${attrs}>Ouvrir</button>
+    </div>`; }).join('')}</div>
   </section>` : ''}
 
   ${enSemaine ? vueSemaine(lundi, props, collabs) : ''}

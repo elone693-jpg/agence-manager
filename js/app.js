@@ -26,6 +26,7 @@ import { Stage } from './ui/stage.js';
 import { etatObjectifs, franchis } from './core/objectifs.js';
 import { ia, initIA, interpreterConsignes } from './ui/ia.js';
 import { trierRegles, reconduire } from './core/consignes.js';
+import { deplacerOccurrence } from './core/recurrentes.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
 const VERSION = '1.7.1';
@@ -189,6 +190,19 @@ const ACTIONS = {
     const rattache = el.dataset.rattache && el.dataset.rattache !== el.dataset.date.slice(0, 7) ? el.dataset.rattache : undefined;
     store.patch('taches', el.dataset.id, { date: el.dataset.date, debut: el.dataset.debut, fin: el.dataset.fin, moisRattache: rattache });
     toast(`Déplacé au ${fmtJour(el.dataset.date)} à ${fmtHeure(el.dataset.debut)}`, { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { date: avant.date, debut: avant.debut, fin: avant.fin, moisRattache: avant.moisRattache }) });
+  },
+  // Occurrence d'une tâche répétée tombée sur une absence : déplacée seule, ou annulée pour cette fois.
+  'occ-deplacer': el => {
+    const t = store.get('taches', el.dataset.id), occAvant = t.occ;
+    const { occ, tache } = deplacerOccurrence(t, el.dataset.occ, el.dataset.date);
+    store.patch('taches', t.id, { occ });
+    const nid = store.put('taches', tache);
+    toast(`« ${t.titre} » du ${fmtJour(el.dataset.occ)} déplacé au ${fmtJour(el.dataset.date)}`, { action: 'Annuler', onAction: () => { store.remove('taches', nid); store.patch('taches', t.id, { occ: occAvant }); } });
+  },
+  'occ-annuler': el => {
+    const t = store.get('taches', el.dataset.id), occAvant = t.occ, d = el.dataset.occ;
+    store.patch('taches', t.id, { occ: { ...(t.occ ?? {}), [d]: { ...(t.occ?.[d] ?? {}), annule: true } } });
+    toast(`« ${t.titre} » du ${fmtJour(d)} annulé`, { action: 'Annuler', onAction: () => store.patch('taches', t.id, { occ: occAvant }) });
   },
   'planif-abandonner': el => {
     // Long arrêt : le moment du mois est annulé (pas supprimé), avec le motif ; celui du mois suivant reste à planifier.
