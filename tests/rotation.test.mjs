@@ -2,36 +2,13 @@
 // mêmes dates et mêmes attentes, plus le calendrier propre au back office (exceptions de la direction).
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculerRotation, dutyIds, ferieBO } from '../js/core/rotation.js';
-import { recurrenceValide } from '../js/core/backoffice.js';
+import { dutyIds, ferieBO } from '../js/core/rotation.js';
 import { addDays, dow } from '../js/core/dates.js';
+import { etatInitial, calculerEtat } from './etat-bo.mjs';
 
-// État au format de l'ancien outil, comme ses tests (équipe par défaut : c1 à c4 actifs, c5 inactif).
 let state;
-beforeEach(() => {
-  const c = (i, actif = true) => ({ nom: `Collaborateur ${i}`, actif, debut: '', fin: '', ordre: i });
-  state = {
-    equipe: { c1: c(1), c2: c(2), c3: c(3), c4: c(4), c5: c(5, false) },
-    absences: {}, affectations: {}, ordres: {}, calendrier: {},
-    reglages: { debut: '2026-09-21', feries: true, parJour: 1 },
-  };
-});
-// Même règle que l'ancien absenceOf.
-function absenceDe(id, d, creneau) {
-  for (const a of Object.values(state.absences)) {
-    if (a.collab !== id || d < a.du || (a.au && d > a.au)) continue;
-    if (a.rec && !recurrenceValide(a.rec, a.du, d)) continue;
-    if (a.portion === 'journee' || !a.portion || a.portion === creneau) return a;
-  }
-  return null;
-}
-const compute = (from, to) => calculerRotation({
-  from, to,
-  equipe: Object.entries(state.equipe).map(([id, v]) => ({ id, ...v })).sort((a, b) => a.ordre - b.ordre),
-  absenceDe,
-  ferie: d => ferieBO(d, { feries: state.reglages.feries !== false, exceptions: state.calendrier }),
-  affectations: state.affectations, ordres: state.ordres, reglages: state.reglages,
-});
+beforeEach(() => { state = etatInitial(); });
+const compute = (from, to) => calculerEtat(state, from, to);
 const week = (from = '2026-10-05', to = '2026-10-09') => Object.values(compute(from, to)).map(d => (d.ferie ? '--' : dutyIds(d).join('+')));
 const lundis = (from, to) => Object.values(compute(from, to)).filter(d => dow(d.iso) === 0 && !d.ferie).map(d => ({ d: d.iso, qui: dutyIds(d) }));
 function vendrediPuisLundi(from, to) {

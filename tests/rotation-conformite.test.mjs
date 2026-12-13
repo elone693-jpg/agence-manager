@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { executerMoteur } from '../js/bo/moteur.js';
 import { convertirBO } from '../js/core/conversionBO.js';
 import { entreeRotation, calculerRotation } from '../js/core/rotation.js';
-import { addDays } from '../js/core/dates.js';
+import { effectifs, planBureaux } from '../js/core/bureaux.js';
+import { addDays, mondayOf } from '../js/core/dates.js';
 
 const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
 
@@ -105,5 +106,42 @@ test('200 jeux aléatoires sur 15 mois : aucune différence', () => {
   for (let g = 20261213; g < 20261213 + 200; g++) {
     const diffs = comparer(jeuAleatoire(g), '2026-09-21', '2027-12-17');
     assert.deepEqual(diffs.slice(0, 3), [], `graine ${g}`);
+  }
+});
+
+// Jours à risque et bureaux : mêmes résultats que l'ancien effMap et l'ancien deskPlan.
+function comparerExtras(payload, from, to) {
+  const g = payload.data.reglages.general;
+  const ancien = executerMoteur(ANCIEN, payload, { today: from, from, to, exporter: ['deskPlan', 'effMap'] });
+  const e = entreeRotation({ ...convertirBO(payload, {}), boCalendrier: {}, moi: null });
+  const debut = g.debut;
+  const plan = calculerRotation({ from: mondayOf(debut < from ? debut : from), to, ...e });
+  const bureaux = planBureaux(plan, e.equipe, { debut, rythme: g.bureauxRythme === 'jour' ? 'jour' : 'semaine', from });
+  const eff = effectifs(calculerRotation({ from, to, ...e }), e.equipe, { seuil: g.seuil });
+  const id = x => (x ? `bo-${x}` : x);
+  const diffs = [];
+  for (const [d, x] of Object.entries(ancien.deskPlan)) {
+    const attendu = { desks: Object.fromEntries(Object.entries(x.desks).map(([k, v]) => [k, id(v)])), pool: x.pool, bo: id(x.bo), sans: x.sans.map(id), presents: x.presents };
+    const n = bureaux[d];
+    const obtenu = n && { desks: n.desks, pool: n.pool, bo: n.bo, sans: n.sans, presents: n.presents };
+    if (JSON.stringify(attendu) !== JSON.stringify(obtenu)) diffs.push({ date: d, quoi: 'bureaux', ancien: attendu, nouveau: obtenu });
+  }
+  if (Object.keys(bureaux).length !== Object.keys(ancien.deskPlan).length) diffs.push({ quoi: 'bureaux', nb: [Object.keys(ancien.deskPlan).length, Object.keys(bureaux).length] });
+  const resume = l => l.map(r => `${r.d}:${r.eff}:${r.level}`).join(' ');
+  if (resume(ancien.effMap) !== resume(eff)) diffs.push({ quoi: 'effectifs' });
+  return diffs;
+}
+test('bureaux et jours à risque, scénario écrit, rythme hebdomadaire et quotidien', () => {
+  for (const rythme of ['semaine', 'jour']) {
+    const p = scenario(1);
+    Object.assign(p.data.reglages.general, { bureauxRythme: rythme, seuil: 4 });
+    assert.deepEqual(comparerExtras(p, '2026-10-05', '2027-06-30').slice(0, 2), [], rythme);
+  }
+});
+test('bureaux et jours à risque, 50 jeux aléatoires', () => {
+  for (let g = 20261213; g < 20261213 + 50; g++) {
+    const p = jeuAleatoire(g);
+    Object.assign(p.data.reglages.general, { bureauxRythme: g % 2 ? 'jour' : 'semaine', seuil: (g % 4) + 1 });
+    assert.deepEqual(comparerExtras(p, '2026-11-02', '2027-08-27').slice(0, 2), [], `graine ${g}`);
   }
 });

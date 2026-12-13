@@ -21,8 +21,8 @@ export function ferieBO(date, { feries: avecFeries = true, exceptions = {} } = {
 
 export const dutyIds = jour => [...new Set([...jour.matin, ...jour.apresmidi])];
 
-const enRotation = (c, d) => !!c.actif && (!c.debut || c.debut <= d) && (!c.fin || c.fin >= d);
-const enDoublure = (c, d) => !!(c?.doublure?.tuteur && c.doublure.jusqu && d <= c.doublure.jusqu);
+export const enRotation = (c, d) => !!c.actif && (!c.debut || c.debut <= d) && (!c.fin || c.fin >= d);
+export const enDoublure = (c, d) => !!(c?.doublure?.tuteur && c.doublure.jusqu && d <= c.doublure.jusqu);
 
 function celluleDe(affectations, d) {
   const c = affectations?.[mondayOf(d)]?.cells?.[d];
