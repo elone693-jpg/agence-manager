@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie } from '../js/core/saisieAbsences.js';
+import { absencesLe } from '../js/core/equipe.js';
+
+const base = { collab: 'marc', type: 'conges', du: '2026-12-16', au: '2026-12-16', portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '', repete: 'non' };
+
+test('formulaire : absence simple inchangée', () => {
+  const a = absenceDuFormulaire({ ...base, au: '2026-12-18' });
+  assert.equal(a.au, '2026-12-18');
+  assert.equal(a.rec, undefined);
+  assert.equal(a.sansFin, undefined);
+  assert.equal('repete' in a, false);
+});
+
+test('formulaire : répétée, une seule portion gardée et jours en nombres', () => {
+  const a = absenceDuFormulaire({ ...base, au: '', portionDebut: 'apresmidi', portionFin: 'matin', repete: 'hebdo', jours: ['2'] });
+  assert.equal(a.portionDebut, 'apresmidi');
+  assert.equal(a.portionFin, 'apresmidi');
+  assert.deepEqual(a.rec, { freq: 'hebdo', jours: [2], tous: 1 });
+  assert.equal(a.au, '');
+  assert.equal(absencesLe([{ ...a, id: 'x' }], '2027-06-02')[0].portion, 'apresmidi'); // un mercredi, sans fin
+});
+
+test('formulaire : une semaine sur deux et mensuel', () => {
+  assert.equal(absenceDuFormulaire({ ...base, repete: 'quinzaine', jours: ['0', '4'] }).rec.tous, 2);
+  assert.deepEqual(absenceDuFormulaire({ ...base, repete: 'mensuel', rang: '5', jourMois: '4' }).rec, { freq: 'mensuel', rang: 5, jour: 4 });
+});
+
+test('formulaire : sans fin', () => {
+  const a = absenceDuFormulaire({ ...base, type: 'maladie', au: '2026-12-20', sansFin: 'on' });
+  assert.equal(a.au, '');
+  assert.equal(a.sansFin, true);
+  assert.equal(absencesLe([{ ...a, id: 'x' }], '2028-01-03').length, 1);
+});
+
+test('formulaire : erreurs', () => {
+  assert.deepEqual(absenceDuFormulaire({ ...base, repete: 'hebdo', jours: [] }), { erreur: 'Cochez au moins un jour.' });
+  assert.deepEqual(absenceDuFormulaire({ ...base, au: '2026-12-10' }), { erreur: 'La date de fin est avant le début.' });
+});
+
+const EQUIPE = [
+  { id: 'marc', prenom: 'Marc', nom: 'Durand' }, { id: 'carla', prenom: 'Carla', nom: 'Petit' },
+  { id: 'lea1', prenom: 'Léa', nom: 'Martin' }, { id: 'lea2', prenom: 'Léa', nom: 'Bernard' },
+  { id: 'sandra', prenom: 'Sandra', nom: 'Koné' },
+];
+const lire = (texte, absences = []) => analyserSaisieMasse(texte, { equipe: EQUIPE, absences, aujourdhui: '2026-12-13' });
+
+test('saisie en masse : tabulations, points-virgules et texte libre', () => {
+  const l = lire('Marc\t12/01/2027\t16/01/2027\tcp\nCarla;15/01/2027;rtt;matin\nSandra Koné 20/01/2027 au 22/01/2027 formation');
+  assert.deepEqual(l.map(r => [r.collab, r.du, r.au, r.type, r.portion, r.err]), [
+    ['marc', '2027-01-12', '2027-01-16', 'conges', 'journee', undefined],
+    ['carla', '2027-01-15', '2027-01-15', 'rtt', 'matin', undefined],
+    ['sandra', '2027-01-20', '2027-01-22', 'formation', 'journee', undefined],
+  ]);
+});
+
+test('saisie en masse : virgules, initiales, note libre', () => {
+  const [a, b] = lire('Carla, 04/02/2027, maladie\nSK 05/02/2027 rendez-vous banque');
+  assert.deepEqual([a.collab, a.type], ['carla', 'maladie']);
+  assert.deepEqual([b.collab, b.type, b.note], ['sandra', 'conges', 'rendez-vous banque']);
+});
+
+test('saisie en masse : nom ambigu ou inconnu', () => {
+  const [a, b, c] = lire('Léa 12/01/2027\nLéa B 12/01/2027\nPaul 12/01/2027');
+  assert.match(a.err, /plusieurs personnes/);
+  assert.equal(b.collab, 'lea2');
+  assert.match(c.err, /ne correspond à personne/);
+});
+
+test('saisie en masse : année devinée (règle des 60 jours)', () => {
+  const [a, b] = lire('Marc 05/01\nMarc 20/11');
+  assert.equal(a.du, '2027-01-05');
+  assert.equal(b.du, '2026-11-20');
+  assert.equal(b.warn, 'Absence déjà passée');
+});
+
+test('saisie en masse : date absente, fin avant début, commentaire', () => {
+  const l = lire('# exemple\nMarc;congés\nMarc 10/01/2027 05/01/2027');
+  assert.equal(l.length, 2);
+  assert.match(l[0].err, /Date absente/);
+  assert.match(l[1].err, /précède/);
+});
+
+test('saisie en masse : doublon ignoré, chevauchement signalé', () => {
+  const ex = [{ id: 'x', collab: 'marc', du: '2027-01-12', au: '2027-01-16', portionDebut: 'journee', portionFin: 'journee' }];
+  const [a, b] = lire('Marc 12/01/2027 16/01/2027\nMarc 15/01/2027 20/01/2027', ex);
+  assert.equal(a.dup, true);
+  assert.equal(a.warn, 'Déjà enregistrée, sera ignorée');
+  assert.equal(b.dup, undefined);
+  assert.equal(b.warn, 'Chevauche une absence déjà saisie');
+  const abs = absencesDeSaisie([a, b, { err: 'x' }]);
+  assert.equal(abs.length, 1);
+  assert.deepEqual(abs[0], { collab: 'marc', type: 'conges', du: '2027-01-15', au: '2027-01-20', portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '' });
+});
