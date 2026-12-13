@@ -3,7 +3,7 @@ import { store, today, insts, taches, equipe, equipeActive, absences, nomCollab,
 import { etatObjectifs, avancementMois } from '../../core/objectifs.js';
 import { Stage } from '../stage.js';
 import { ligneInst, vide, majuscule } from './commun.js';
-import { replanifications, propositions, moisParDefaut } from '../planif.js';
+import { replanifications, occurrencesADeplacer, propositions, moisParDefaut } from '../planif.js';
 import { addDays, fmtLong, fmtJour, mondayOf, range, fmtMois } from '../../core/dates.js';
 import { aPlanifier, enRetard } from '../../core/agenda.js';
 import { absencesLe, presence, typeAbsence } from '../../core/equipe.js';
@@ -23,7 +23,7 @@ export function render() {
   const retard = enRetard(taches(), d);
   const aplan = aPlanifier(taches());
   const inbox = store.list('inbox').length;
-  const aReplanifier = replanifications().length;
+  const aReplanifier = replanifications().length + occurrencesADeplacer().length;
   const moisPlanif = moisParDefaut();
   const aPlanifierMois = propositions(moisPlanif).filter(p => p.statut !== 'deja').length;
   const obligs = echeancier({ obligations: store.list('obligations'), taches: taches(), equipe: equipe(), today: d })

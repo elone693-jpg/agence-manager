@@ -130,6 +130,28 @@ async function deplacerParBouton(page, selecteur) {
       verifier(await mac.evaluate(async () => (await import('/js/ui/ctx.js')).reglagesPlanif().maxParJour) === 7, 'la modification a été perdue au rechargement');
       await mac.evaluate(async () => { const { store, reglagesPlanif } = await import('/js/ui/ctx.js'); store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), maxParJour: 3 } }); });
     });
+    await etape('Mac : tâche répétée sur une absence, occurrence déplacée seule puis Annuler', async () => {
+      const id = await mac.evaluate(async () => {
+        const { store, equipe, today } = await import('/js/ui/ctx.js');
+        const { mondayOf, addDays } = await import('/js/core/dates.js');
+        const lundi = addDays(mondayOf(today()), 14), c = equipe()[1].id;
+        store.put('absences', { collab: c, type: 'conges', du: lundi, au: lundi, portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '' });
+        return store.put('taches', { titre: 'Point individuel e2e', date: lundi, debut: '09:00', fin: '09:30', collabs: [c], statut: 'afaire', prio: 'normale', cat: 'reunion', rec: { freq: 'hebdo' } });
+      });
+      await aller(mac, 'planifier');
+      const bouton = mac.locator(`[data-act="occ-deplacer"][data-id="${id}"]`);
+      verifier(await bouton.count() === 1, 'l’occurrence sur l’absence n’est pas proposée au déplacement');
+      const [occ, cible] = [await bouton.getAttribute('data-occ'), await bouton.getAttribute('data-date')];
+      await bouton.click(); await mac.waitForTimeout(250);
+      const etat = () => mac.evaluate(async i => { const { store } = await import('/js/ui/ctx.js'); return { serie: store.get('taches', i), copies: store.list('taches').filter(t => t.serie === i) }; }, id);
+      let e = await etat();
+      verifier(e.serie.occ?.[occ]?.annule && e.copies.length === 1 && e.copies[0].date === cible && e.copies[0].debut === '09:00', 'déplacement mal enregistré');
+      verifier(!(await mac.locator(`[data-act="occ-deplacer"][data-id="${id}"]`).count()), 'l’occurrence est encore signalée après déplacement');
+      await mac.locator('.toast button').last().click(); await mac.waitForTimeout(250);
+      e = await etat();
+      verifier(!e.serie.occ?.[occ]?.annule && !e.copies.length, 'Annuler n’a pas tout remis');
+      await mac.evaluate(async i => (await import('/js/ui/ctx.js')).store.remove('taches', i), id);
+    });
     await etape('Mac : Présence en semaine, 5 colonnes', async () => {
       await aller(mac, 'equipe');
       await mac.click('[data-act="plage-presence"][data-v="semaine"]'); await mac.waitForTimeout(200);
