@@ -37,6 +37,13 @@ export function absencesLe(absences, date, { inclureDemandees = true } = {}) {
   return out;
 }
 
+// Premier jour de [from, to] où l'absence s'applique (utile pour une absence répétée), ou null.
+export function prochaineOccurrence(a, from, to) {
+  const debut = a.du > from ? a.du : from, fin = finAbsence(a) < to ? finAbsence(a) : to;
+  for (let d = debut; d <= fin; d = addDays(d, 1)) if (absencesLe([a], d).length) return d;
+  return null;
+}
+
 // Présents un jour : 1 par journée, 0,5 par demi-journée d'absence. Le télétravail compte comme présent.
 export function presence(equipe, absences, date) {
   const actifs = equipe.filter(c => actifLe(c, date));

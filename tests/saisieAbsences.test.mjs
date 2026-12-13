@@ -100,3 +100,16 @@ test('libellé d’une répétition', () => {
   assert.equal(libelleRepetition({ freq: 'mensuel', rang: 5, jour: 4 }), 'le dernier vendredi du mois');
   assert.equal(libelleRepetition({ freq: 'mensuel', rang: 1, jour: 0 }), 'le 1er lundi du mois');
 });
+
+test('saisie en masse : en janvier, une date de décembre sans année est celle de décembre passé', () => {
+  const equipe = [{ id: 'marc', prenom: 'Marc', nom: 'Petit' }];
+  const [r] = analyserSaisieMasse('Marc 22/12 au 31/12', { equipe, aujourdhui: '2027-01-10' });
+  assert.equal(r.du, '2026-12-22');
+  assert.equal(r.au, '2026-12-31');
+  assert.equal(r.warn, 'Absence déjà passée');
+});
+
+test('formulaire : sans répétition ni « Sans date de fin », une fin vide est refusée', () => {
+  const r = absenceDuFormulaire({ ...base, au: '' });
+  assert.equal(r.erreur, 'Indiquez la date de fin, ou cochez « Sans date de fin ».');
+});
