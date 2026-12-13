@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { executerMoteur } from '../js/bo/moteur.js';
 import { calculerRotation } from '../js/core/rotation.js';
-import { planReprise, couvre, entreeDeReprise, comparer, ecrireReprise, repriseAnnulable, annulerReprise } from '../js/core/migrationBO.js';
+import { planReprise, couvre, entreeDeReprise, comparer, ecrireReprise, repriseAnnulable, annulerReprise, repriseFaite, ancienOutilModifie } from '../js/core/migrationBO.js';
 import { Store } from '../js/core/store.js';
 import { scenario } from './fixtures/scenarioBO.mjs';
 
@@ -157,5 +157,38 @@ test('repriseAnnulable : une case cochée dans le journal bloque aussi', () => {
   const s = storeAvecFiche();
   ecrireReprise(s, planDe(s), OPTS);
   s.put('boJournal', { id: '2026-12-15', done: { t_mails: { at: '09:00' } } });
+  assert.equal(repriseAnnulable(s).ok, false);
+});
+
+test('données d’exemple : une vraie reprise reste possible, et l’annulation remet l’exemple', () => {
+  const s = storeAvecFiche();
+  s.patch('reglages', 'general', { backoffice: { ...s.reglages().backoffice, migreLe: 'exemple' } });
+  assert.equal(repriseFaite(s.reglages().backoffice), false);
+  ecrireReprise(s, planDe(s), OPTS);
+  assert.equal(repriseFaite(s.reglages().backoffice), true);
+  annulerReprise(s);
+  assert.equal(s.reglages().backoffice.migreLe, 'exemple');
+  assert.equal(repriseFaite(s.reglages().backoffice), false);
+});
+
+test('ancienOutilModifie : vrai seulement après une reprise et si la copie lue a changé', () => {
+  assert.equal(ancienOutilModifie({}, 'b'), false);
+  const b = { migration: { t: 1 }, source: { sha: 'a' } };
+  assert.equal(ancienOutilModifie(b, 'a'), false);
+  assert.equal(ancienOutilModifie(b, 'b'), true);
+  assert.equal(ancienOutilModifie(b, undefined), false);
+});
+
+test('repriseAnnulable : refusé si la section Back office d’une fiche existante a changé', () => {
+  const s = storeAvecFiche();
+  ecrireReprise(s, planDe(s), OPTS);
+  s.patch('equipe', 'x', { bo: { ...s.get('equipe', 'x').bo, eviter: [0] } });
+  assert.equal(repriseAnnulable(s).ok, false);
+});
+
+test('repriseAnnulable : refusé si un réglage repris a changé', () => {
+  const s = storeAvecFiche();
+  ecrireReprise(s, planDe(s), OPTS);
+  s.patch('reglages', 'general', { backoffice: { ...s.reglages().backoffice, parJour: 2 } });
   assert.equal(repriseAnnulable(s).ok, false);
 });

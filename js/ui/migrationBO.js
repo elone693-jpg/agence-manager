@@ -24,6 +24,8 @@ export function ouvrirReprise() {
     .sort(([, a], [, b]) => (a.ordre ?? 99) - (b.ordre ?? 99) || String(a.nom).localeCompare(String(b.nom)));
   const nomBO = id => boEquipe()[id]?.nom ?? id;
   const nom = id => (store.get('equipe', id) ? nomCollab(id) : nomBO(id.replace(/^bo-/, '')));
+  // Copie figée à l'ouverture : une synchro pendant l'aperçu ne mélange pas deux copies (plan, contrôle et sha).
+  const payload = bo.cache.payload, sha = bo.cache.sha ?? '';
   let ancien = null, erreurMoteur = '';
 
   ouvrirDialogue(`
@@ -36,6 +38,7 @@ export function ouvrirReprise() {
       <div class="rep-conformite small">Calcul en cours…</div>
       <div id="rep-ecarts"></div>
       <label class="check rep-vu" hidden><input type="checkbox" name="vu"> J’ai vu ces écarts</label>
+      <div class="alert info small">Après « Appliquer », saisissez les absences dans AgenceManager : ce qui sera ajouté ensuite dans l’ancien outil ne sera plus lu. Pour reprendre une copie plus récente, annulez puis reprenez (tant que rien n’a été modifié).</div>
       <h3 style="margin:6px 0 0">Équipe</h3>
       <div class="list rep-equipe">${membres.map(([id, m]) => `<div class="item" style="cursor:default;flex-wrap:wrap">
         <div class="what" style="min-width:140px"><div class="title">${esc(m.nom)}</div><div class="meta">Back office${m.actif === false ? ' · hors rotation' : ''}</div></div>
@@ -50,12 +53,13 @@ export function ouvrirReprise() {
     <div class="dlg-foot"><span class="spacer"></span><button class="btn" data-close>Annuler</button>
       <button class="btn primary" data-rep-appliquer disabled>Appliquer</button></div>`, {
     onMount: (dlg, fermer) => {
-      const $ = s => dlg.querySelector(s);
+      const racine = dlg.firstElementChild; // recréé à chaque ouverture, contrairement à #dlg
+      const $ = s => racine.querySelector(s);
       let plan = null;
       const majApercu = () => {
         const corr = reglagesBO().correspondance ?? {};
         const collabsAM = store.list('equipe'), absencesAM = store.list('absences');
-        plan = planReprise(bo.cache.payload, { correspondance: corr, collabsAM, absencesAM, moi: moi() });
+        plan = planReprise(payload, { correspondance: corr, collabsAM, absencesAM, moi: moi() });
         const r = plan.rapport;
         $('#rep-alertes').innerHTML = [
           ...r.conflits.map(c => `<div class="alert danger rep-conflit">${esc(nomCollab(c.amId))} est choisi pour ${c.boIds.map(b => esc(nomBO(b))).join(' et ')}. Une fiche ne peut correspondre qu’à une personne du back office.</div>`),
@@ -96,7 +100,7 @@ export function ouvrirReprise() {
         bloque ||= passes.length > 0 || (futurs > 0 && !vu.querySelector('input').checked);
         bouton.disabled = bloque;
       };
-      dlg.addEventListener('change', e => {
+      racine.addEventListener('change', e => {
         if (e.target.matches('[data-rep-corr]')) { ecrireCorrespondance(e.target.dataset.bo, e.target.value); majApercu(); }
         if (e.target.name === 'vu') majConformite();
       });
@@ -108,7 +112,7 @@ export function ouvrirReprise() {
       $('[data-rep-appliquer]').addEventListener('click', () => {
         if ($('[data-rep-appliquer]').disabled) return;
         try {
-          ecrireReprise(store, plan, { quand: new Date().toISOString().slice(0, 16), coupure: today(), source: { depot: reglagesBO().depot ?? '', sha: bo.cache.sha ?? '' } });
+          ecrireReprise(store, plan, { quand: new Date().toISOString().slice(0, 16), coupure: today(), source: { depot: reglagesBO().depot ?? '', sha } });
         } catch (e) { return toast(e.message); }
         fermer();
         toast(`Back office repris : ${pluriel(plan.absences.length - plan.rapport.doublons.length, 'absence')}, ${pluriel(Object.keys(plan.boJournal).length, 'jour')} de journal.`);
@@ -119,10 +123,10 @@ export function ouvrirReprise() {
       const m = moteurBO();
       const from = plan.reglagesBO.debut || addDays(today(), -365), to = addDays(today(), 183);
       if (!m?.html) { erreurMoteur = 'le moteur de l’ancien outil n’a pas encore été lu (synchronisez en ligne une fois)'; majConformite(); return; }
-      moteurAncien(m.html, bo.cache.payload, { from, to })
+      moteurAncien(m.html, payload, { from, to })
         .then(jours => { ancien = { jours, periode: { from, to } }; })
         .catch(e => { erreurMoteur = e.message; })
-        .finally(() => { if (dlg.querySelector('#f-reprise')) majConformite(); });
+        .finally(() => { if (racine.isConnected) majConformite(); });
     },
   });
 }

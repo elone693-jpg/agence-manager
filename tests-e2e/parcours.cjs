@@ -81,6 +81,10 @@ async function deplacerParBouton(page, selecteur) {
     const ouvrirReprise = async options => {
       const ctx = await navigateur.newContext(options), page = await ctx.newPage();
       await ctx.addInitScript(g => {
+        // Compte les écouteurs « change » posés sur l'élément #dlg lui-même (ils survivent à la fermeture).
+        window.__changeSurDlg = 0;
+        const ajouter = EventTarget.prototype.addEventListener;
+        EventTarget.prototype.addEventListener = function (type, ...r) { if (type === 'change' && this.id === 'dlg') window.__changeSurDlg++; return ajouter.call(this, type, ...r); };
         if (localStorage.getItem('am:e2e-graine')) return;
         localStorage.setItem('am:bo', g.bo); localStorage.setItem('am:bo-moteur', g.moteur); localStorage.setItem('am:donnees', g.donnees);
         localStorage.setItem('am:e2e-graine', '1');
@@ -107,6 +111,15 @@ async function deplacerParBouton(page, selecteur) {
       verifier(await rep.page.locator('.rep-conflit').isVisible(), 'message de conflit absent');
       await s.nth(1).selectOption(''); await rep.page.waitForTimeout(300);
       verifier(!(await rep.page.locator('[data-rep-appliquer]').isDisabled()), 'Appliquer reste désactivé');
+    });
+    await etape('Mac : reprise, rouvrir n’accumule pas les écouteurs ; l’ancien outil est signalé', async () => {
+      const p = rep.page;
+      verifier(/saisissez les absences dans AgenceManager/.test(await p.locator('#f-reprise').innerText()), 'avertissement sur l’ancien outil absent');
+      await p.click('#dlg [data-close]'); await p.waitForTimeout(200);
+      await p.click('[data-act="bo-reprise"]');
+      await p.waitForFunction(() => /jours identiques/.test(document.querySelector('.rep-conformite')?.innerText ?? ''), null, { timeout: 30000 });
+      const n = await p.evaluate(() => window.__changeSurDlg);
+      verifier(n === 0, `${n} écouteur(s) posé(s) sur #dlg`);
     });
     await etape('Mac : reprise, appliquer puis annuler', async () => {
       const p = rep.page;

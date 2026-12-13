@@ -2,7 +2,8 @@
 // Visible seulement une fois les données de l'ancien outil reprises (boActif).
 
 import { esc, ICONES } from '../dom.js';
-import { ui, today, nomCollab, choisirVue, semaineParDefaut, reglagesBO } from '../ctx.js';
+import { ui, today, nomCollab, choisirVue, semaineParDefaut, reglagesBO, bo } from '../ctx.js';
+import { ancienOutilModifie } from '../../core/migrationBO.js';
 import { boActif, planBO, entreeBO } from '../bo.js';
 import { addDays, dow, fmtCourt, isoWeek, mondayOf, nomJour } from '../../core/dates.js';
 import { calculerRotation, dutyIds } from '../../core/rotation.js';
@@ -32,7 +33,9 @@ export function render() {
   const v = SOUS_VUES[ui.boSousVue] ? ui.boSousVue : 'planning';
   const onglets = `<div class="seg" role="group" aria-label="Back office" style="margin-bottom:12px">${Object.entries(SOUS_VUES)
     .map(([k, s]) => `<button data-act="bo-sousvue" data-v="${k}" aria-pressed="${k === v}">${esc(s.nom)}</button>`).join('')}</div>`;
-  return onglets + SOUS_VUES[v].render();
+  const ancien = ancienOutilModifie(reglagesBO(), bo.cache?.sha)
+    ? '<div class="alert warn bo-ancien-modifie" style="margin-bottom:12px">L’ancien outil back office a changé depuis la reprise : ces changements ne sont pas lus ici. Saisissez absences et échanges dans AgenceManager.</div>' : '';
+  return ancien + onglets + SOUS_VUES[v].render();
 }
 
 // Barre de semaine commune au Planning et aux Bureaux.
