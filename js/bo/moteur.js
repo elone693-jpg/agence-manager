@@ -5,10 +5,11 @@
 
 const MARQUEUR = '/* ---------- démarrage';
 
-export function executerMoteur(html, payload, { today, from, to }) {
+// exporter (tests de conformité) : ['deskPlan', 'effMap'] → renvoie aussi ces calculs de l'ancien outil.
+export function executerMoteur(html, payload, { today, from, to, exporter = null }) {
   const m = /<script>([\s\S]*)<\/script>/.exec(html);
   if (!m || !m[1].includes(MARQUEUR)) throw new Error('Moteur du back office introuvable dans la page publiée.');
-  const js = m[1].replace(MARQUEUR, '__sortie.m={compute,state,dutyIds};return;/*');
+  const js = m[1].replace(MARQUEUR, '__sortie.m={compute,state,dutyIds,deskPlan:typeof deskPlan==="function"?deskPlan:null,effMap:typeof effMap==="function"?effMap:null};return;/*');
   // Environnement minimal : le script enregistre des écouteurs d'interface à son chargement.
   const el = { innerHTML: '', contains: () => false, className: '', addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
   const document = { querySelector: () => el, addEventListener() {}, activeElement: null, getElementById: () => null };
@@ -28,5 +29,12 @@ export function executerMoteur(html, payload, { today, from, to }) {
   for (const col of Object.keys(state)) state[col] = data[col] ?? {};
   const jours = compute(from, to);
   // Réponse réduite à l'utile, sans les noms.
-  return Object.fromEntries(Object.entries(jours).map(([d, j]) => [d, { ferie: j.ferie || '', matin: [...j.matin], apresmidi: [...j.apresmidi] }]));
+  const reduits = Object.fromEntries(Object.entries(jours).map(([d, j]) => [d, { ferie: j.ferie || '', matin: [...j.matin], apresmidi: [...j.apresmidi] }]));
+  if (!exporter) return reduits;
+  const extras = {};
+  for (const nom of exporter) {
+    if (!sortie.m[nom]) throw new Error(`Moteur du back office : ${nom} introuvable.`);
+    extras[nom] = sortie.m[nom](from, to);
+  }
+  return { jours: reduits, ...extras };
 }
