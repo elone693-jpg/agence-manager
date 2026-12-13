@@ -270,14 +270,19 @@ export function serviceBO(amId, date) {
   return serviceDe(memoServ.val, r.correspondance, amId, date);
 }
 
-function calculerServices(html, payload) {
+// Moteur de l'ancien outil, tel que lu à la dernière synchro (null si jamais lu).
+export const moteurBO = () => lire(CLE_BO_MOTEUR);
+const calculerServices = (html, payload) => moteurAncien(html, payload, { from: addDays(today(), -7), to: addDays(today(), 120), delai: 15000 });
+
+// Exécute l'ancien moteur dans un Worker sur une période (contrôle de conformité de la reprise : toute l'histoire).
+export function moteurAncien(html, payload, { from, to, delai = 60000 }) {
   return new Promise((ok, ko) => {
     let w;
     try { w = new Worker(new URL('../bo/worker.js', import.meta.url), { type: 'module' }); } catch (e) { return ko(e); }
-    const minuteur = setTimeout(() => { w.terminate(); ko(new Error('calcul trop long')); }, 15000);
+    const minuteur = setTimeout(() => { w.terminate(); ko(new Error('calcul trop long')); }, delai);
     w.onmessage = ({ data }) => { clearTimeout(minuteur); w.terminate(); data.ok ? ok(data.jours) : ko(new Error(data.erreur)); };
     w.onerror = e => { clearTimeout(minuteur); w.terminate(); ko(new Error(e.message || 'erreur du moteur')); };
-    w.postMessage({ html, payload, today: today(), from: addDays(today(), -7), to: addDays(today(), 120) });
+    w.postMessage({ html, payload, today: today(), from, to });
   });
 }
 

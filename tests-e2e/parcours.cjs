@@ -70,6 +70,66 @@ async function deplacerParBouton(page, selecteur) {
       verifier(await page.locator('#nav a[href="#/backoffice"]').count() === 0, 'onglet présent');
       await ctx.close();
     });
+
+    // ---------- Reprise du back office (étape 3) : copie du back office déjà lue, deux fiches existantes ----------
+    const { scenario } = await import(require('node:url').pathToFileURL(path.join(__dirname, '..', 'tests', 'fixtures', 'scenarioBO.mjs')).href);
+    const graine = {
+      bo: JSON.stringify({ payload: scenario(1), sha: 'e2e', lu: '2026-12-15T09:00:00.000Z', jours: null, calculeLe: '' }),
+      moteur: JSON.stringify({ html: require('node:fs').readFileSync(path.join(__dirname, '..', 'tests', 'fixtures', 'rotation-back-office.html'), 'utf8'), lu: Date.now() }),
+      donnees: JSON.stringify({ equipe: { x: { prenom: 'Léa', nom: 'Martin', actif: true, _t: 1 }, y: { prenom: 'Bastien', nom: 'Roux', actif: true, _t: 1 } } }),
+    };
+    const ouvrirReprise = async options => {
+      const ctx = await navigateur.newContext(options), page = await ctx.newPage();
+      await ctx.addInitScript(g => {
+        if (localStorage.getItem('am:e2e-graine')) return;
+        localStorage.setItem('am:bo', g.bo); localStorage.setItem('am:bo-moteur', g.moteur); localStorage.setItem('am:donnees', g.donnees);
+        localStorage.setItem('am:e2e-graine', '1');
+      }, graine);
+      page.erreurs = []; page.on('pageerror', e => page.erreurs.push(e.message));
+      await page.clock.setFixedTime(new Date('2026-12-15T10:00:00'));
+      await page.goto(`${URL}#/reglages`); await page.waitForSelector('[data-act="bo-reprise"]');
+      await page.click('[data-act="bo-reprise"]');
+      await page.waitForFunction(() => /jours identiques/.test(document.querySelector('.rep-conformite')?.innerText ?? ''), null, { timeout: 30000 });
+      return { ctx, page };
+    };
+    const rep = await ouvrirReprise({ viewport: { width: 1400, height: 900 } }).catch(e => ({ erreur: e }));
+    await etape('Mac : reprise, aperçu et conformité', async () => {
+      verifier(!rep.erreur, String(rep.erreur?.message).split('\n')[0]);
+      const t = await rep.page.locator('.rep-conformite').innerText();
+      verifier(/0 différence/.test(t), t);
+      verifier(await rep.page.locator('.rep-equipe select').count() === 6, 'six membres attendus');
+      verifier(!(await rep.page.locator('[data-rep-appliquer]').isDisabled()), 'Appliquer désactivé sans raison');
+    });
+    await etape('Mac : reprise, un conflit bloque Appliquer', async () => {
+      const s = rep.page.locator('.rep-equipe select');
+      await s.nth(0).selectOption('x'); await s.nth(1).selectOption('x'); await rep.page.waitForTimeout(300);
+      verifier(await rep.page.locator('[data-rep-appliquer]').isDisabled(), 'Appliquer actif malgré le conflit');
+      verifier(await rep.page.locator('.rep-conflit').isVisible(), 'message de conflit absent');
+      await s.nth(1).selectOption(''); await rep.page.waitForTimeout(300);
+      verifier(!(await rep.page.locator('[data-rep-appliquer]').isDisabled()), 'Appliquer reste désactivé');
+    });
+    await etape('Mac : reprise, appliquer puis annuler', async () => {
+      const p = rep.page;
+      await p.click('[data-rep-appliquer]'); await p.waitForTimeout(500);
+      verifier(await p.locator('#nav a[href="#/backoffice"]').count() > 0, 'onglet Back office absent après reprise');
+      await p.goto(`${URL}#/reglages`); await p.waitForTimeout(400);
+      verifier(/Reprise faite/.test(await p.locator('#back-office-fusion').innerText()), 'Réglages sans « Reprise faite »');
+      await p.click('[data-act="bo-reprise-annuler"]'); await p.waitForTimeout(200);
+      await p.click('[data-ok]'); await p.waitForTimeout(500);
+      verifier(await p.locator('#nav a[href="#/backoffice"]').count() === 0, 'onglet encore présent après annulation');
+      verifier(await p.locator('[data-act="bo-reprise"]').count() === 1, 'bouton de reprise absent après annulation');
+      verifier(!p.erreurs.length, p.erreurs.join(' | '));
+    });
+    if (rep.ctx) await rep.ctx.close();
+    await etape('iPhone : reprise, dialogue lisible', async () => {
+      const r = await ouvrirReprise({ ...devices['iPhone 13'] });
+      const deborde = await r.page.evaluate(() => document.querySelector('#dlg').scrollWidth > document.querySelector('#dlg').clientWidth + 1);
+      verifier(!deborde, 'débordement horizontal');
+      await r.page.click('#dlg [data-close]'); await r.page.waitForTimeout(200);
+      verifier(!r.page.erreurs.length, r.page.erreurs.join(' | '));
+      await r.ctx.close();
+    });
+
     const mac = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
     for (const e of ECRANS) {
       await etape(`Mac : écran ${e} affiché sans erreur`, async () => {
