@@ -6,7 +6,7 @@ import { ligneInst, vide, majuscule } from './commun.js';
 import { replanifications, occurrencesADeplacer, propositions, moisParDefaut } from '../planif.js';
 import { addDays, fmtLong, fmtJour, mondayOf, range, fmtMois } from '../../core/dates.js';
 import { aPlanifier, enRetard } from '../../core/agenda.js';
-import { absencesLe, finAbsence, presence, typeAbsence } from '../../core/equipe.js';
+import { absencesLe, finAbsence, presence, prochaineOccurrence, typeAbsence } from '../../core/equipe.js';
 import { echeancier, ETATS } from '../../core/obligations.js';
 import { carteBO } from './carteBO.js';
 
@@ -34,8 +34,10 @@ export function render() {
     .map(x => ({ x, ...presence(equipe(), absences(), x) })).filter(p => p.effectif && p.presents < seuil);
   const absJour = absencesLe(absences(), d).filter(a => a.statut !== 'refusee');
   const finSem = addDays(mondayOf(d), 6);
+  // Une absence répétée n'apparaît que si elle tombe encore cette semaine, à la date de cette occurrence.
   const absSemaine = absences().filter(a => a.statut !== 'refusee' && a.du <= finSem && finAbsence(a) >= d && !absJour.some(x => x.id === a.id))
-    .sort((a, b) => a.du.localeCompare(b.du));
+    .map(a => { if (!a.rec) return a; const o = prochaineOccurrence(a, addDays(d, 1), finSem); return o && { ...a, du: o, au: o }; })
+    .filter(Boolean).sort((a, b) => a.du.localeCompare(b.du));
   const demain = insts(addDays(d, 1), addDays(d, 1), { avecAgenda: true }).filter(i => i.statut !== 'annule');
 
   const debutMois = d.slice(0, 8) + '01', finMois = addDays(addDays(debutMois, 31).slice(0, 8) + '01', -1);

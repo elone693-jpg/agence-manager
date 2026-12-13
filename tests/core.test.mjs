@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addMonths, ferie, feries, isoWeek, dow, fmtJour, murVersUtc, utcVersMur, configurerFeries, territoireDuFuseau } from '../js/core/dates.js';
 import { occurrences, instances, conflits, creneauLibre, enRetard } from '../js/core/agenda.js';
-import { absencesLe, presence, heuresFormation } from '../js/core/equipe.js';
+import { absencesLe, presence, heuresFormation, prochaineOccurrence } from "../js/core/equipe.js";
 import { echeancier } from '../js/core/obligations.js';
 import { buildIcs, fold } from '../js/core/ics.js';
 import { Store, merge, sameData, emptyData } from '../js/core/store.js';
@@ -320,4 +320,18 @@ test('ics : une absence répétée exporte un évènement par jour', () => {
     absences: [{ id: 'x', collab: 'a', du: '2026-12-16', au: '', portionDebut: 'apresmidi', portionFin: 'apresmidi', statut: 'validee', rec: { freq: 'hebdo', jours: [2], tous: 1 } }] });
   assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 4);
   for (const d of ['20261216', '20261223', '20261230', '20270106']) assert.match(ics, new RegExp(`UID:abs-x-${d}@agencemanager`));
+});
+
+test('ics : une absence sans fin qui commence après l’horizon n’est pas exportée', () => {
+  const ics = buildIcs({ insts: [], equipe: [{ id: 'a', prenom: 'Léa', nom: 'Martin' }], fin: '2027-04-12',
+    absences: [{ id: 'x', collab: 'a', du: '2027-08-01', au: '', sansFin: true, statut: 'validee' }] });
+  assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 0);
+});
+
+test('prochaineOccurrence : premier jour d’une absence répétée dans la période', () => {
+  const rep = { id: 'r', collab: 'a', du: '2026-11-04', au: '', portionDebut: 'journee', statut: 'validee', rec: { freq: 'hebdo', jours: [2], tous: 1 } };
+  assert.equal(prochaineOccurrence(rep, '2026-12-15', '2026-12-20'), '2026-12-16');
+  assert.equal(prochaineOccurrence(rep, '2026-12-17', '2026-12-20'), null);
+  const simple = { id: 's', collab: 'a', du: '2026-12-10', au: '2026-12-18', statut: 'validee' };
+  assert.equal(prochaineOccurrence(simple, '2026-12-15', '2026-12-20'), '2026-12-15');
 });

@@ -64,6 +64,7 @@ export function buildIcs({ insts, absences = [], fin = null, equipe = [], catego
       for (let d = a.du; d <= der; d = addDays(d, 1)) if (recurrenceValide(a.rec, a.du, d)) evenement(a, `abs-${a.id}-${d8(d)}`, d, d);
       continue;
     }
+    if (!a.au && a.sansFin && a.du > horizon) continue; // commence après l'horizon : rien à exporter
     evenement(a, `abs-${a.id}`, a.du, a.au || (a.sansFin ? horizon : a.du));
   }
   L.push('END:VCALENDAR');

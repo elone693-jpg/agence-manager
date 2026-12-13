@@ -19,7 +19,7 @@ export function absenceDuFormulaire(v) {
     if (sansFin) out.au = '';
   } else if (sansFin) {
     out.au = ''; out.sansFin = true;
-  } else if (!out.au) out.au = out.du;
+  } else if (!out.au) return { erreur: 'Indiquez la date de fin, ou cochez « Sans date de fin ».' };
   if (out.au && out.au < out.du) return { erreur: 'La date de fin est avant le début.' };
   out.heures = out.type === 'formation' && out.heures ? Number(out.heures) : undefined;
   return out;
@@ -36,7 +36,12 @@ function lireDate(s, aujourdhui) {
     const d = +m[1], mo = +m[2];
     let y = m[3] ? +m[3] : null;
     if (y !== null && y < 100) y += 2000;
-    if (y === null) { y = +aujourdhui.slice(0, 4); const x = isoValide(y, mo, d); if (x && x < addDays(aujourdhui, -60)) y++; }
+    if (y === null) {
+      // Année devinée : la date la plus proche d'aujourd'hui (fenêtre de 60 jours en arrière à 300 en avant).
+      y = +aujourdhui.slice(0, 4); const x = isoValide(y, mo, d);
+      if (x && x < addDays(aujourdhui, -60)) y++;
+      else if (x && x > addDays(aujourdhui, 300)) y--;
+    }
     return isoValide(y, mo, d);
   }
   return null;
