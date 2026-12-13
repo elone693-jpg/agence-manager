@@ -35,13 +35,22 @@ const appliquerFeries = () => configurerFeries({ territoire: territoire(), usage
 appliquerFeries();
 store.onChange(appliquerFeries);
 
-let saveTimer;
+// Sauvegarde locale regroupée (150 ms) pour ne pas réécrire à chaque frappe, mais forcée dès que
+// l'app passe en arrière-plan ou se ferme : sur iPhone, une app quittée juste après un clic
+// n'a pas toujours le temps d'attendre le minuteur.
+let saveTimer = null;
+function sauverDonnees() {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!ecrire(CLE_DONNEES, store.data)) console.warn('Sauvegarde locale impossible (stockage plein ou privé).');
+}
 store.onChange(() => {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (!ecrire(CLE_DONNEES, store.data)) console.warn('Sauvegarde locale impossible (stockage plein ou privé).');
-  }, 150);
+  saveTimer = setTimeout(sauverDonnees, 150);
 });
+const sauverSiEnAttente = () => { if (saveTimer !== null) sauverDonnees(); };
+addEventListener('pagehide', sauverSiEnAttente);
+addEventListener('beforeunload', sauverSiEnAttente);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sauverSiEnAttente(); });
 
 const today0 = todayISO();
 // Le week-end, le planning s'ouvre sur la semaine qui vient.

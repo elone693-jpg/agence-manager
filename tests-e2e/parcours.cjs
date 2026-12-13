@@ -112,7 +112,6 @@ async function deplacerParBouton(page, selecteur) {
         ];
         store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles } });
       });
-      await mac.waitForTimeout(300); // la sauvegarde locale est différée de 150 ms
       await mac.reload(); await mac.waitForTimeout(400); await aller(mac, 'planifier');
       const regles = () => mac.evaluate(async () => (await import('/js/ui/ctx.js')).reglagesPlanif().regles);
       verifier((await regles()).length === 2, 'la consigne datée passée aurait dû être retirée');
@@ -124,6 +123,12 @@ async function deplacerParBouton(page, selecteur) {
       await mac.locator('[data-act="planif-regle-toujours"]').first().click(); await mac.waitForTimeout(250);
       verifier((await regles()).some(r => !r.mois), 'Toujours n’a pas retiré le mois');
       await mac.evaluate(async () => { const { store, reglagesPlanif } = await import('/js/ui/ctx.js'); store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles: [] } }); });
+    });
+    await etape('Mac : une modification faite juste avant de fermer est gardée (sauvegarde forcée)', async () => {
+      await mac.evaluate(async () => { const { store, reglagesPlanif } = await import('/js/ui/ctx.js'); store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), maxParJour: 7 } }); });
+      await mac.reload(); await mac.waitForTimeout(300); // rechargement immédiat, sans attendre les 150 ms
+      verifier(await mac.evaluate(async () => (await import('/js/ui/ctx.js')).reglagesPlanif().maxParJour) === 7, 'la modification a été perdue au rechargement');
+      await mac.evaluate(async () => { const { store, reglagesPlanif } = await import('/js/ui/ctx.js'); store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), maxParJour: 3 } }); });
     });
     await etape('Mac : Présence en semaine, 5 colonnes', async () => {
       await aller(mac, 'equipe');
