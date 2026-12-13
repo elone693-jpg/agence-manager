@@ -2,7 +2,7 @@
 // applique (core/planificateur.js). Claude ne place jamais un rendez-vous lui-même : il produit des règles,
 // vérifiées ici une par une avant d'être gardées. Ce qui n'est pas sûr est rendu au manager, jamais deviné.
 
-import { fmtCourt, fmtHeure } from './dates.js';
+import { fmtCourt, fmtHeure, fmtMois } from './dates.js';
 
 export const TYPES = ['interdire', 'preferer', 'horaire', 'exclure'];
 const ACTIVITES = { de: ['double écoute', 'doubles écoutes'], em: ['entretien mensuel', 'entretiens mensuels'] };
@@ -12,10 +12,12 @@ const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /**
  * Garde les règles valides de la réponse de Claude.
- * reponse : { regles: [...], nonCompris: [texte] } ; ctx : { collabs: [{ id, prenom, nom }] }
+ * reponse : { regles: [...], nonCompris: [texte] } ; ctx : { collabs: [{ id, prenom, nom }], mois: 'AAAA-MM' planifié }
+ * Portée : une règle sans dates vaut pour le mois planifié (champ mois), sauf portee: 'toujours' de Claude.
+ * C'est l'app qui fixe le mois, jamais Claude.
  * → { regles, rejets: [texte lisible] }
  */
-export function validerRegles(reponse, { collabs }) {
+export function validerRegles(reponse, { collabs, mois = null }) {
   const ids = new Set(collabs.map(c => c.id));
   const regles = [], rejets = [];
   if (!reponse || typeof reponse !== 'object' || !Array.isArray(reponse.regles)) return { regles, rejets: ['Réponse illisible : rien n’a été appliqué'] };
@@ -32,6 +34,7 @@ export function validerRegles(reponse, { collabs }) {
     if (r.au) propre.au = r.au;
     if (r.apres) propre.apres = r.apres;
     if (r.avant) propre.avant = r.avant;
+    if (!propre.du && !propre.au && r.portee !== 'toujours' && mois) propre.mois = mois;
     regles.push(propre);
   }
   for (const n of Array.isArray(reponse.nonCompris) ? reponse.nonCompris : []) if (typeof n === 'string' && n.trim()) rejets.push(`Non appliqué : « ${n.trim()} »`);
@@ -51,6 +54,36 @@ function verifier(r, ids) {
   if ((r.type === 'interdire' || r.type === 'preferer') && !r.joursSemaine?.length && !r.du && !r.au) return 'Jours non précisés : règle ignorée';
   if (r.type === 'horaire' && !r.apres && !r.avant) return 'Heures non précisées : règle ignorée';
   return '';
+}
+
+// Période de validité affichée à côté de la consigne.
+export function portee(r) {
+  if (r.mois) return fmtMois(`${r.mois}-01`);
+  if (r.au) return `jusqu’au ${fmtCourt(r.au)}`;
+  return 'toujours';
+}
+
+/**
+ * Tri des consignes à une date donnée :
+ *  - retirees : consignes datées dont la dernière date est passée (supprimées sans question) ;
+ *  - aReconduire : consignes d'un mois terminé (le manager choisit : nouveau mois, toujours, ou non) ;
+ *  - actives : le reste.
+ */
+export function trierRegles(regles, today) {
+  const moisCourant = today.slice(0, 7);
+  const out = { actives: [], retirees: [], aReconduire: [] };
+  for (const r of regles ?? []) {
+    if (r.au && r.au < today) out.retirees.push(r);
+    else if (r.mois && r.mois < moisCourant) out.aReconduire.push(r);
+    else out.actives.push(r);
+  }
+  return out;
+}
+
+// Copie d'une consigne pour un autre mois (mois = 'AAAA-MM') ou pour toujours (mois = null).
+export function reconduire(r, mois) {
+  const { mois: _ancien, ...reste } = r;
+  return mois ? { ...reste, mois } : reste;
 }
 
 const liste = (mots, et = 'ou') => (mots.length <= 1 ? mots.join('') : `${mots.slice(0, -1).join(', ')} ${et} ${mots.at(-1)}`);
@@ -91,6 +124,7 @@ Types de règles (champs facultatifs : collab = identifiant ci-dessus, activite 
 - {"type":"horaire", "collab"?, "activite"?, "apres"?: "HH:MM", "avant"?: "HH:MM"} : le moment commence au plus tôt à "apres" et finit au plus tard à "avant".
 - {"type":"exclure", "collab"} : ne rien planifier pour ce collaborateur.
 Repères : « le matin » = avant 12:00 ; « l'après-midi » = après 13:30 ; « fin de semaine » = jeudi et vendredi ; « début de semaine » = lundi et mardi ; « la semaine du 21 » = du lundi au vendredi de cette semaine, dans le mois planifié ou le suivant.
+Portée : ajoute "portee": "toujours" seulement si le directeur dit que la consigne est durable (« toujours », « désormais », « chaque mois », « dorénavant ») ; sinon n'écris pas "portee" : la consigne vaudra pour le mois planifié.
 Un prénom ambigu (deux collaborateurs possibles) ou absent de la liste va dans "nonCompris".
 
 Réponds uniquement avec ce JSON : {"regles": [...], "nonCompris": ["morceau de consigne non traduit", ...]}

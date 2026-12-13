@@ -100,6 +100,31 @@ async function deplacerParBouton(page, selecteur) {
       await aller(mac, 'planifier');
       verifier(!(await mac.locator('[data-act="planif-ia"]').isEnabled()), 'le bouton devrait être grisé');
     });
+    await etape('Mac : consignes par mois (datée passée retirée, mois terminé à garder ou non)', async () => {
+      await mac.evaluate(async () => {
+        const { store, reglagesPlanif, today } = await import('/js/ui/ctx.js');
+        const m = today().slice(0, 7), [a, mo] = m.split('-').map(Number);
+        const precedent = mo === 1 ? `${a - 1}-12` : `${a}-${String(mo - 1).padStart(2, '0')}`;
+        const regles = [
+          { type: 'interdire', activite: 'de', joursSemaine: [4], mois: precedent },
+          { type: 'interdire', du: '2020-01-01', au: '2020-01-05' },
+          { type: 'horaire', activite: 'em', avant: '17:00', mois: m },
+        ];
+        store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles } });
+      });
+      await mac.waitForTimeout(300); // la sauvegarde locale est différée de 150 ms
+      await mac.reload(); await mac.waitForTimeout(400); await aller(mac, 'planifier');
+      const regles = () => mac.evaluate(async () => (await import('/js/ui/ctx.js')).reglagesPlanif().regles);
+      verifier((await regles()).length === 2, 'la consigne datée passée aurait dû être retirée');
+      verifier(await mac.locator('[data-act="planif-reconduire"][data-i]').count() === 3, 'il faut 3 choix pour la consigne du mois terminé');
+      verifier(await mac.locator('[data-act="planif-regle-toujours"]').count() === 1, 'bouton Toujours attendu sur la consigne du mois');
+      await mac.locator('[data-act="planif-reconduire"][data-mode="mois"][data-i]').click(); await mac.waitForTimeout(250);
+      const apres = await regles();
+      verifier(apres.every(r => r.mois === apres[1].mois) && !(await mac.locator('[data-act="planif-reconduire"]').count()), 'la consigne n’a pas été reconduite pour le mois courant');
+      await mac.locator('[data-act="planif-regle-toujours"]').first().click(); await mac.waitForTimeout(250);
+      verifier((await regles()).some(r => !r.mois), 'Toujours n’a pas retiré le mois');
+      await mac.evaluate(async () => { const { store, reglagesPlanif } = await import('/js/ui/ctx.js'); store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles: [] } }); });
+    });
     await etape('Mac : Présence en semaine, 5 colonnes', async () => {
       await aller(mac, 'equipe');
       await mac.click('[data-act="plage-presence"][data-v="semaine"]'); await mac.waitForTimeout(200);

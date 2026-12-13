@@ -263,3 +263,11 @@ test('consigne interdire sur tout le mois : impossible, pas contournée', () => 
   const r = proposerMois(base({ regles: [{ type: 'interdire', collab: 'mireille', du: '2026-12-01', au: '2026-12-31' }] }));
   assert.ok(r.filter(p => p.collab === 'mireille').every(p => p.statut === 'impossible'));
 });
+
+test('consigne du mois : ne s’applique pas à un autre mois', () => {
+  const regles = [{ type: 'interdire', collab: 'mireille', du: '2026-12-01', au: '2026-12-31' }, { type: 'exclure', collab: 'bastien', mois: '2026-11' }];
+  const r = proposerMois(base({ regles }));
+  assert.ok(r.some(p => p.collab === 'bastien'), 'l’exclusion de novembre ne vaut pas en décembre');
+  const r2 = proposerMois(base({ regles: [{ type: 'exclure', collab: 'bastien', mois: '2026-12' }] }));
+  assert.ok(!r2.some(p => p.collab === 'bastien'));
+});

@@ -25,6 +25,7 @@ import { animerVue, chiffres, celebrer } from './ui/anime.js';
 import { Stage } from './ui/stage.js';
 import { etatObjectifs, franchis } from './core/objectifs.js';
 import { ia, initIA, interpreterConsignes } from './ui/ia.js';
+import { trierRegles, reconduire } from './core/consignes.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
 const VERSION = '1.7.1';
@@ -203,8 +204,9 @@ const ACTIONS = {
     try {
       const collabs = equipe().filter(c => c.actif !== false && c.id !== moi());
       const { regles, rejets } = await interpreterConsignes(texte, { today: today(), mois: ui.moisPlanif, collabs });
-      // Les consignes remplacent les précédentes : le texte est la référence.
-      store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles, consignesTexte: texte } });
+      // Les consignes remplacent les précédentes, sauf celles rattachées à un autre mois.
+      const autresMois = (reglagesPlanif().regles ?? []).filter(r => r.mois && r.mois !== ui.moisPlanif);
+      store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles: [...autresMois, ...regles], consignesTexte: texte } });
       ui.consignesBrouillon = undefined; ui.iaRejets = rejets;
       toast(regles.length ? `${regles.length} consigne(s) appliquée(s) : propositions recalculées` : 'Aucune consigne applicable');
     } catch (e) { toast(e.message, { duree: 7000 }); }
@@ -214,6 +216,22 @@ const ACTIONS = {
     const avant = reglagesPlanif().regles ?? [];
     vPlanifier.preference('regles', avant.filter((_, i) => i !== Number(el.dataset.i)));
     toast('Consigne retirée', { action: 'Annuler', onAction: () => vPlanifier.preference('regles', avant) });
+  },
+  'planif-regle-toujours': el => {
+    const avant = reglagesPlanif().regles ?? [];
+    const i = Number(el.dataset.i);
+    vPlanifier.preference('regles', avant.map((r, j) => (j === i ? reconduire(r, null) : r)));
+    toast('Consigne appliquée tous les mois', { action: 'Annuler', onAction: () => vPlanifier.preference('regles', avant) });
+  },
+  'planif-reconduire': el => {
+    const avant = reglagesPlanif().regles ?? [];
+    const { aReconduire } = trierRegles(avant, today());
+    const visees = new Set(el.dataset.i !== undefined ? [avant[Number(el.dataset.i)]] : aReconduire);
+    const mode = el.dataset.mode, moisCourant = today().slice(0, 7);
+    const apres = avant.flatMap(r => !visees.has(r) ? [r] : mode === 'non' ? [] : [reconduire(r, mode === 'mois' ? moisCourant : null)]);
+    vPlanifier.preference('regles', apres);
+    const n = visees.size;
+    toast(mode === 'non' ? `${n} consigne(s) retirée(s)` : `${n} consigne(s) gardée(s)${mode === 'mois' ? ' pour ce mois' : ' pour toujours'}`, { action: 'Annuler', onAction: () => vPlanifier.preference('regles', avant) });
   },
   'planif-regles-effacer': () => {
     const avant = reglagesPlanif();
@@ -553,6 +571,14 @@ initBureau({ store, sync, toast, actions: {
 bureau.onChange(() => rendre());
 initIA();
 ia.onChange(() => rendre());
+// Consignes datées dont la dernière date est passée : retirées sans question.
+function nettoyerConsignes() {
+  const p = reglagesPlanif();
+  const { retirees } = trierRegles(p.regles, today());
+  if (retirees.length) store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...p, regles: (p.regles ?? []).filter(r => !retirees.includes(r)) } });
+}
+nettoyerConsignes();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') nettoyerConsignes(); });
 traiterLienJumelage();
 lireRoute();
 brancherCapture($('#capture-top'));

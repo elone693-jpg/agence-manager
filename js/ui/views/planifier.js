@@ -8,7 +8,7 @@ import { ACTIVITES } from '../../core/planificateur.js';
 import { fmtJour, fmtHeure, fmtMois, toMin, toHHMM, addDays, mondayOf, isoWeek, fmtCourt, dow, nomJour } from '../../core/dates.js';
 import { vide, majuscule } from './commun.js';
 import { ia } from '../ia.js';
-import { decrireRegle } from '../../core/consignes.js';
+import { decrireRegle, portee, trierRegles } from '../../core/consignes.js';
 
 export const titre = () => 'Planifier';
 
@@ -157,6 +157,12 @@ function blocConsignes(p) {
   const regles = p.regles ?? [];
   const nom = id => nomCollab(id, true);
   const dispo = ia.etat === 'pret';
+  // Les indices renvoient au tableau complet des consignes enregistrées.
+  const tri = trierRegles(regles, today());
+  const avecIndice = liste => liste.map(r => ({ r, i: regles.indexOf(r) }));
+  const actives = avecIndice(tri.actives), terminees = avecIndice(tri.aReconduire);
+  const moisCourant = fmtMois(`${today().slice(0, 7)}-01`);
+  const moisTermines = [...new Set(tri.aReconduire.map(r => fmtMois(`${r.mois}-01`)))].join(' et ');
   const texte = u.consignesBrouillon ?? p.consignesTexte ?? '';
   return `<div class="consignes" style="margin-top:14px">
     <label class="field"><span>Consignes en français ${dispo ? '' : '<span class="tiny faint">· à écrire depuis l’app Mac</span>'}</span>
@@ -165,7 +171,13 @@ function blocConsignes(p) {
       <button class="btn small primary" data-act="planif-ia" ${dispo && !u.iaEnCours ? '' : 'disabled'} title="${dispo ? 'Claude traduit vos consignes en règles ; le planificateur les applique' : ia.etat === 'attente' ? 'Connexion à Claude…' : 'Disponible dans l’app Mac AgenceManager'}">${u.iaEnCours ? 'Claude lit vos consignes…' : 'Appliquer avec Claude'}</button>
       ${regles.length ? '<button class="btn small ghost" data-act="planif-regles-effacer">Retirer toutes les consignes</button>' : ''}
     </div>
-    ${regles.length ? `<div class="chips" style="margin-top:8px">${regles.map((r, i) => `<span class="chip">${esc(decrireRegle(r, nom))}<button class="btn icon ghost small" data-act="planif-regle-retirer" data-i="${i}" aria-label="Retirer cette consigne" title="Retirer">✕</button></span>`).join('')}</div>` : ''}
+    ${actives.length ? `<div class="chips" style="margin-top:8px">${actives.map(({ r, i }) => `<span class="chip">${esc(decrireRegle(r, nom))}${r.au ? "" : ` <span class="tiny faint">· ${esc(portee(r))}</span>`}${!r.mois ? '' : `<button class="btn ghost small" data-act="planif-regle-toujours" data-i="${i}" title="Appliquer cette consigne tous les mois">Toujours</button>`}<button class="btn icon ghost small" data-act="planif-regle-retirer" data-i="${i}" aria-label="Retirer cette consigne" title="Retirer">✕</button></span>`).join('')}</div>` : ''}
+    ${terminees.length ? `<div class="alert info" style="margin-top:10px"><div class="row" style="gap:8px;justify-content:space-between"><b>Consignes de ${esc(moisTermines)} terminées : les garder ?</b>
+      <span class="row" style="gap:6px"><button class="btn small" data-act="planif-reconduire" data-mode="mois">Toutes pour ${esc(moisCourant)}</button><button class="btn small ghost" data-act="planif-reconduire" data-mode="non">Ne rien garder</button></span></div>
+      ${terminees.map(({ r, i }) => `<div class="row small" style="gap:6px;margin-top:6px"><span style="flex:1">${esc(decrireRegle(r, nom))}</span>
+        <button class="btn small" data-act="planif-reconduire" data-mode="mois" data-i="${i}">Garder pour ${esc(moisCourant)}</button>
+        <button class="btn small ghost" data-act="planif-reconduire" data-mode="toujours" data-i="${i}">Garder toujours</button>
+        <button class="btn small ghost" data-act="planif-reconduire" data-mode="non" data-i="${i}">Ne pas garder</button></div>`).join('')}</div>` : ''}
     ${u.iaRejets?.length ? `<div class="chips" style="margin-top:6px">${u.iaRejets.map(t => `<span class="pill warn">${esc(t)}</span>`).join('')}</div>` : ''}
   </div>`;
 }
