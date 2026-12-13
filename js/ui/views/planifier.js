@@ -25,20 +25,39 @@ const etatUi = () => {
 export function propositionsAjustees() {
   const u = etatUi();
   const deps = dependances();
-  return propositions(u.moisPlanif).map(p => {
+  const liste = propositions(u.moisPlanif).map(p => {
     const e = u.planifEdits[cle(p.collab, p.activite)];
     const q = e ? { ...p, ...e, statut: e.date ? 'propose' : p.statut, modifie: true } : { ...p };
     q.retire = !!u.planifRetires[cle(p.collab, p.activite)];
-    q.alertes = [];
-    if (q.statut === 'propose' && q.date) {
-      const s = toMin(q.debut), f = toMin(q.fin);
-      const touche = portion => portion === 'journee' || (portion === 'matin' && s < MIDI) || (portion === 'apresmidi' && f > MIDI);
-      if (touche(deps.absence(q.collab, q.date))) q.alertes.push('absent(e) à cette heure');
-      if (touche(deps.service(q.collab, q.date)) && q.modifie) q.alertes.push('de back office');
-      if (!deps.estOuvre(q.date)) q.alertes.push('jour non ouvré');
-    }
     return q;
   });
+  for (const q of liste) {
+    q.alertes = q.statut === 'propose' && q.date && !q.retire
+      ? alertesMoment({ collab: q.collab, date: q.date, debut: q.debut, fin: q.fin, modifie: q.modifie },
+        deps, liste.filter(x => x !== q && !x.retire && x.statut === 'propose' && x.date === q.date))
+      : [];
+  }
+  return liste;
+}
+
+// Contrôles d'un moment placé à la main (proposition ajustée ou rendez-vous déplacé) :
+// absences du collaborateur et les vôtres, back office, jour non ouvré, chevauchements.
+export function alertesMoment({ collab, date, debut, fin, modifie = true, tacheId = null }, deps = dependances(), autres = []) {
+  const out = [];
+  const s = toMin(debut), f = toMin(fin) ?? s + 60;
+  const touche = portion => portion === 'journee' || (portion === 'matin' && s < MIDI) || (portion === 'apresmidi' && f > MIDI);
+  if (touche(deps.absence(collab, date))) out.push('absent(e) à cette heure');
+  if (touche(deps.absenceManager(date))) out.push('vous êtes absent(e)');
+  if (modifie && touche(deps.service(collab, date))) out.push('de back office');
+  if (!deps.estOuvre(date)) out.push('jour non ouvré');
+  if (modifie) {
+    // Votre agenda (tâches, rendez-vous de l'iPhone), sans le moment lui-même.
+    const propre = tacheId ? taches().find(t => t.id === tacheId) : null;
+    const occupe = deps.occupe(date).filter(([a, b]) => !(propre && propre.date === date && a === toMin(propre.debut) && b === (toMin(propre.fin) ?? a + 60)));
+    if (occupe.some(([a, b]) => s < b && a < f)) out.push('chevauche votre agenda');
+    else if (autres.some(x => s < toMin(x.fin) && toMin(x.debut) < f)) out.push('chevauche un autre moment proposé');
+  }
+  return out;
 }
 
 export function render() {
@@ -168,36 +187,88 @@ function semaineCourante() {
 
 // Du lundi au vendredi : moments déjà créés, moments proposés (pas encore créés), absences et back office du jour.
 function vueSemaine(lundi, props, collabs) {
+  const u = etatUi();
   const deps = dependances();
   const jours = Array.from({ length: 5 }, (_, i) => addDays(lundi, i));
   const OBLIG = Object.fromEntries(Object.values(ACTIVITES).map(a => [a.oblig, a]));
-  // Une semaine à cheval sur deux mois : les propositions de l'autre mois sont calculées telles quelles.
-  const autres = [...new Set(jours.map(x => x.slice(0, 7)))].filter(m => m !== etatUi().moisPlanif).flatMap(m => propositions(m));
+  // Une semaine à cheval sur deux mois : les propositions de l'autre mois sont montrées telles quelles (non déplaçables).
+  const autres = [...new Set(jours.map(x => x.slice(0, 7)))].filter(m => m !== u.moisPlanif).flatMap(m => propositions(m))
+    .map(q => ({ ...q, horsMois: true, alertes: [] }));
   const proposes = [...props.filter(x => !x.retire), ...autres].filter(x => x.statut === 'propose' && x.date);
   const prenom = id => nomCollab(id, true);
   const portion = v => (v === 'matin' ? ' (mat.)' : v === 'apresmidi' ? ' (ap.-m.)' : '');
+  const sel = u.semDeplacer;
+  const estSel = i => sel && ((sel.k && sel.k === i.k) || (sel.id && sel.id === i.id));
+  const dateSel = sel ? (sel.k ? props.find(q => cle(q.collab, q.activite) === sel.k)?.date : taches().find(t => t.id === sel.id)?.date) : null;
+
+  const ligne = i => {
+    const cible = i.k ? `data-k="${esc(i.k)}"` : i.id ? `data-id="${esc(i.id)}"` : '';
+    const mobile = i.k || (i.id && !i.fait);
+    return `<div class="sem-ev${i.propose ? ' propose' : ''}${i.fait ? ' done' : ''}${estSel(i) ? ' choisi' : ''}${i.alertes?.length ? ' alerte' : ''}" style="--c:var(--acc)"
+      ${mobile ? `draggable="true" data-drag="1" ${cible}` : ''}>
+      <span class="sem-h">${i.h ? esc(fmtHeure(i.h)) : '–'}</span>
+      <span class="sem-t">${i.id ? `<a href="#" data-act="ouvrir-tache" data-id="${esc(i.id)}" data-occ="">${esc(i.titre)}</a>` : esc(i.titre)}<small> · ${esc(i.qui)}${i.propose ? (i.horsMois ? ' · proposé (autre mois)' : ' · proposé') : ''}</small></span>
+      ${i.alertes?.length ? `<span class="chips">${i.alertes.map(a => `<span class="pill danger">${esc(majuscule(a))}</span>`).join('')}</span>` : ''}
+      ${mobile ? `<button class="btn icon ghost small sem-bouger" data-act="sem-choisir" ${cible} aria-label="Déplacer ${esc(i.titre)} ${esc(i.qui)}" title="${estSel(i) ? 'Annuler le déplacement' : 'Déplacer vers un autre jour'}">${estSel(i) ? '✕' : '⇄'}</button>` : ''}
+    </div>`;
+  };
+
   const jour = x => {
     const crees = taches().filter(t => OBLIG[t.oblig] && t.statut !== 'annule' && t.date === x)
       .map(t => ({ h: t.debut ?? '', titre: OBLIG[t.oblig].titre, qui: (t.collabs ?? []).map(prenom).join(', '), id: t.id, fait: t.statut === 'fait' }));
-    const props = proposes.filter(q => q.date === x).map(q => ({ h: q.debut, titre: ACTIVITES[q.activite].titre, qui: prenom(q.collab), propose: true }));
+    const props = proposes.filter(q => q.date === x).map(q => ({ h: q.debut, titre: ACTIVITES[q.activite].titre, qui: prenom(q.collab), propose: true,
+      k: q.horsMois ? null : cle(q.collab, q.activite), horsMois: q.horsMois, alertes: q.alertes }));
     const items = [...crees, ...props].sort((a, b) => toMin(a.h || '00:00') - toMin(b.h || '00:00'));
     const abs = collabs.map(c => [c, deps.absence(c.id, x)]).filter(([, v]) => v).map(([c, v]) => esc(c.prenom) + portion(v));
     const vous = deps.absenceManager(x);
     const enBO = collabs.filter(c => deps.service(c.id, x)).map(c => esc(c.prenom));
     const ferie = !deps.estOuvre(x);
-    return `<section class="card sem-jour${x === today() ? ' today' : ''}">
+    const depot = sel && dateSel !== x;
+    return `<section class="card sem-jour${x === today() ? ' today' : ''}${depot ? ' depot' : ''}" data-date="${x}">
       <header class="row"><b>${esc(majuscule(nomJour(dow(x))))} ${esc(fmtCourt(x))}</b>${ferie ? '<span class="pill danger">non ouvré</span>' : ''}</header>
       ${vous ? `<div class="abs-line low">Vous : absent(e)${portion(vous)}</div>` : ''}
       ${abs.length ? `<div class="abs-line">Absents : ${abs.join(', ')}</div>` : ''}
       ${enBO.length ? `<div class="tiny muted" style="margin:2px 0"><span class="bo-tag">BO</span> ${enBO.join(', ')}</div>` : ''}
-      ${items.length ? items.map(i => `<div class="sem-ev${i.propose ? ' propose' : ''}${i.fait ? ' done' : ''}" style="--c:var(--acc)" ${i.id ? `data-act="ouvrir-tache" data-id="${esc(i.id)}" data-occ=""` : 'title="Proposé : à créer depuis la vue Mois"'}>
-        <span class="sem-h">${i.h ? esc(fmtHeure(i.h)) : '–'}</span>
-        <span class="sem-t">${esc(i.titre)}<small> · ${esc(i.qui)}${i.propose ? ' · proposé' : ''}</small></span></div>`).join('') : '<div class="tiny faint">Aucun moment</div>'}
+      ${items.length ? items.map(ligne).join('') : '<div class="tiny faint">Aucun moment</div>'}
+      ${depot ? `<button class="btn small primary sem-ici" data-act="sem-deposer" data-date="${x}">Déplacer ici</button>` : ''}
     </section>`;
   };
   return `<div class="sem-grille" style="margin-bottom:16px">${jours.map(jour).join('')}</div>
-  <p class="tiny faint" style="margin:-6px 0 16px">Trait plein : rendez-vous créé (cliquez pour l’ouvrir). Pointillés : proposé, pas encore créé ; ajustez-le et créez-le depuis la vue Mois.</p>`;
+  <p class="tiny faint" style="margin:-6px 0 16px">${sel
+    ? 'Choisissez le jour : « Déplacer ici ». L’heure est conservée. <a href="#" data-act="sem-annuler">Annuler</a>'
+    : 'Trait plein : rendez-vous créé. Pointillés : proposé, pas encore créé (« Créer » en haut). Pour changer de jour : ⇄ puis « Déplacer ici », ou glissez le moment (Mac).'}</p>`;
 }
+
+// ---------- Déplacer depuis la semaine ----------
+export function choisirDeplacement(cible) {
+  const u = etatUi();
+  const meme = u.semDeplacer && ((cible.k && u.semDeplacer.k === cible.k) || (cible.id && u.semDeplacer.id === cible.id));
+  u.semDeplacer = meme ? null : (cible.k ? { k: cible.k } : { id: cible.id });
+}
+export function annulerDeplacement() { etatUi().semDeplacer = null; }
+
+// Déplace une proposition (ajustement avant création) ou un rendez-vous créé vers ce jour, même heure.
+// → { message, annuler } : le message liste les alertes éventuelles ; annuler remet comme avant.
+export function deplacer(cible, date) {
+  const u = etatUi();
+  u.semDeplacer = null;
+  if (cible.k) {
+    const avant = u.planifEdits[cible.k] ? { ...u.planifEdits[cible.k] } : undefined;
+    modifier(cible.k, 'date', date);
+    const q = propositionsAjustees().find(p => cle(p.collab, p.activite) === cible.k);
+    return { message: resume(`Proposition déplacée au ${fmtJour(date)}`, q?.alertes),
+      annuler: () => { if (avant) u.planifEdits[cible.k] = avant; else delete u.planifEdits[cible.k]; } };
+  }
+  const t = taches().find(x => x.id === cible.id);
+  if (!t || t.date === date) return { message: '' };
+  const alertes = alertesMoment({ collab: t.collabs?.[0], date, debut: t.debut, fin: t.fin, tacheId: t.id });
+  // Un moment changé de mois compte toujours pour son mois d'origine (comme une replanification).
+  const rattache = t.moisRattache ?? (date.slice(0, 7) !== t.date.slice(0, 7) ? t.date.slice(0, 7) : undefined);
+  const avant = { date: t.date, moisRattache: t.moisRattache };
+  store.patch('taches', t.id, { date, moisRattache: rattache && rattache !== date.slice(0, 7) ? rattache : undefined });
+  return { message: resume(`Rendez-vous déplacé au ${fmtJour(date)}`, alertes), annuler: () => store.patch('taches', t.id, avant) };
+}
+const resume = (texte, alertes) => (alertes?.length ? `${texte} · Attention : ${alertes.join(', ')}` : texte);
 
 export function changerSemaine(delta) {
   const u = etatUi();

@@ -404,3 +404,15 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
 .sem-jour .abs-line { white-space: normal; }
 .sem-grille .sem-ev { flex-direction: column; gap: 0; }
 .sem-grille .sem-h { width: auto; font-size: 13px; }
+/* Déplacer depuis la semaine (Planifier) */
+.sem-grille .sem-ev { position: relative; padding-right: 34px; }
+.sem-ev .sem-bouger { position: absolute; top: 2px; right: 2px; min-height: 28px; width: 28px; padding: 0; }
+.sem-ev .sem-t a { color: inherit; text-decoration: none; }
+.sem-ev .sem-t a:hover { text-decoration: underline; }
+.sem-ev.choisi { outline: 2px solid var(--acc); outline-offset: 1px; }
+.sem-ev.alerte { border-left-color: var(--late); }
+.sem-ev[draggable="true"] { cursor: grab; }
+.sem-jour.depot { border-style: dashed; border-color: var(--acc); }
+.sem-jour.survol { background: color-mix(in srgb, var(--acc) 10%, var(--p)); }
+.sem-ici { margin-top: 8px; width: 100%; justify-content: center; }
+@media (max-width: 860px) { .sem-ev .sem-bouger { min-height: 40px; width: 40px; } .sem-grille .sem-ev { padding-right: 46px; min-height: 44px; } }
