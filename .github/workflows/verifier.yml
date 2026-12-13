@@ -1,0 +1,36 @@
+# Contrôle automatique à chaque envoi sur main (et à chaque demande de fusion) :
+# tests de la logique, cache hors ligne (fichiers listés, VERSION changée), parcours navigateur Mac et iPhone.
+name: Vérifier
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tests de la logique
+        run: npm test
+
+      - name: Cache hors ligne
+        run: node scripts/verifier-cache.mjs "${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}"
+
+      - name: Installer le navigateur
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Parcours Mac et iPhone
+        run: node tests-e2e/parcours.cjs

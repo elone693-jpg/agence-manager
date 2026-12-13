@@ -109,3 +109,8 @@ Publier une nouvelle version : changer `VERSION` dans `sw.js` et dans `js/app.js
 | `js/ui/` | Interface : état partagé, formulaires, vues |
 | `tests/` | Tests Node (`node --test`) |
 | `docs/` | Charte de design et décisions d'application |
+
+## Vérifications avant mise en ligne
+
+- `npm run verifier` : tests de la logique, cache hors ligne (`scripts/verifier-cache.mjs`), parcours navigateur Mac et iPhone (`tests-e2e/parcours.cjs`).
+- Les mêmes contrôles tournent sur GitHub à chaque envoi sur `main` (`.github/workflows/verifier.yml`). Un envoi qui modifie l'app sans changer `VERSION` dans `sw.js` est signalé en rouge.
