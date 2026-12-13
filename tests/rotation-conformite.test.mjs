@@ -13,11 +13,11 @@ import { addDays, mondayOf } from '../js/core/dates.js';
 
 const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
 
-function comparer(payload, from, to) {
+function comparer(payload, from, to, { correspondance = {}, collabsAM = [] } = {}) {
   const ancien = executerMoteur(ANCIEN, payload, { today: from, from, to });
-  const conv = convertirBO(payload, {});
+  const conv = convertirBO(payload, { correspondance, collabsAM });
   const nouveau = calculerRotation({ from, to, ...entreeRotation({ ...conv, boCalendrier: {}, moi: null }) });
-  const id = x => `bo-${x}`;
+  const id = x => correspondance[x] ?? `bo-${x}`;
   const diffs = [];
   for (const [d, a] of Object.entries(ancien)) {
     const n = nouveau[d];
@@ -143,5 +143,17 @@ test('bureaux et jours à risque, 50 jeux aléatoires', () => {
     const p = jeuAleatoire(g);
     Object.assign(p.data.reglages.general, { bureauxRythme: g % 2 ? 'jour' : 'semaine', seuil: (g % 4) + 1 });
     assert.deepEqual(comparerExtras(p, '2026-11-02', '2027-08-27').slice(0, 2), [], `graine ${g}`);
+  }
+});
+
+// Chemin réel de la migration : membres reliés à des fiches AgenceManager existantes (identifiants différents,
+// fiches actives côté agence même quand le membre est inactif dans le back office).
+test('avec correspondance vers des fiches AgenceManager actives, membres inactifs compris', () => {
+  for (let g = 20261213; g < 20261213 + 100; g++) {
+    const p = jeuAleatoire(g);
+    const ids = Object.keys(p.data.equipe);
+    const correspondance = Object.fromEntries(ids.filter((_, i) => i % 3 !== 2).map(b => [b, `am-${b}`]));
+    const collabsAM = Object.values(correspondance).map(id => ({ id, prenom: `P${id}`, nom: 'X', actif: true }));
+    assert.deepEqual(comparer(p, '2026-09-21', '2027-06-30', { correspondance, collabsAM }).slice(0, 3), [], `graine ${g}`);
   }
 });
