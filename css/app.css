@@ -416,3 +416,16 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
 .sem-jour.survol { background: color-mix(in srgb, var(--acc) 10%, var(--p)); }
 .sem-ici { margin-top: 8px; width: 100%; justify-content: center; }
 @media (max-width: 860px) { .sem-ev .sem-bouger { min-height: 40px; width: 40px; } .sem-grille .sem-ev { padding-right: 46px; min-height: 44px; } }
+
+/* Back office */
+.bo-qui { font-weight: 800; font-size: 15px; margin: 2px 0 4px; }
+.bo-qui.bo-manque, .bo-alerte { color: var(--late); }
+.bo-ferie { background: var(--p2); }
+.bo-panneaux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 860px) { .bo-panneaux { grid-template-columns: minmax(0, 1fr); } }
+.bo-ordre li { gap: 8px; }
+.bo-ordre li.bo-change { background: var(--warn-w); border-radius: 8px; padding: 2px 4px; }
+.bo-conseq { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
+.bo-cal summary { cursor: pointer; font-weight: 700; }
+.bo-grille .sem-jour header { flex-wrap: nowrap; gap: 6px; }
+.bo-grille .sem-jour header .btn { padding: 0 8px; }
