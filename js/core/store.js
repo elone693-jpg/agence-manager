@@ -4,7 +4,8 @@
 
 import { DEFAUT_CATEGORIES, DEFAUT_OBLIGATIONS, DEFAUT_REGLAGES } from './defaults.js';
 
-export const COLLECTIONS = ['equipe', 'taches', 'absences', 'obligations', 'inbox', 'memos', 'reglages', 'agenda'];
+export const COLLECTIONS = ['equipe', 'taches', 'absences', 'obligations', 'inbox', 'memos', 'reglages', 'agenda',
+  'boTaches', 'boAffectations', 'boOrdres', 'boCalendrier', 'boJournal'];
 // Collections fusionnées champ par champ (et non élément entier) : un seul élément y regroupe des
 // réglages modifiés indépendamment sur le Mac et l'iPhone. _tf : { chemin: horodatage } ; le chemin
 // descend d'un niveau dans les objets (« planif.heureEM »), pas dans les tableaux (« planif.regles »).

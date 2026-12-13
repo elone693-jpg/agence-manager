@@ -1,5 +1,6 @@
 // Données d'exemple, recalées sur la semaine en cours, pour essayer l'app.
 import { addDays, dow, mondayOf, todayISO } from '../core/dates.js';
+import { DEFAUT_TACHES_BO, DEFAUT_REGLAGES } from '../core/defaults.js';
 
 export function donneesExemple(store) {
   // Le week-end, l'exemple démarre la semaine suivante pour montrer des tâches à venir.
@@ -36,6 +37,13 @@ export function donneesExemple(store) {
   store.put('absences', { collab: c.sandra, type: 'rtt', du: j(4), au: j(4), portionDebut: 'apresmidi', portionFin: 'apresmidi', statut: 'validee', note: '' });
   store.put('absences', { collab: c.marc, type: 'conges', du: j(14), au: j(18), portionDebut: 'journee', portionFin: 'journee', statut: 'demandee', note: '' });
   store.put('absences', { collab: c.thomas, type: 'formation', du: j(9), au: j(10), portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: 'École' });
+  // Back office : 5 personnes dans la rotation (Thomas, alternant, n'y est pas), données déjà « reprises ».
+  ['marc', 'carla', 'lea1', 'lea2', 'sandra'].forEach((k, i) => store.patch('equipe', c[k], { bo: { rotation: true, ordre: i + 1, eviter: k === 'lea2' ? [0] : [], debut: '', fin: '' } }));
+  for (const t of DEFAUT_TACHES_BO) store.put('boTaches', t);
+  const r = store.reglages();
+  store.put('reglages', { ...r, id: 'general', backoffice: { ...DEFAUT_REGLAGES.backoffice, ...(r.backoffice ?? {}), debut: addDays(l, -28), seuil: 3, migreLe: 'exemple' } });
+  const hier = addDays(todayISO(), dow(todayISO()) === 0 ? -3 : dow(todayISO()) === 6 ? -2 : -1); // dernier jour ouvré (dow : 0 = lundi)
+  store.put('boJournal', { id: hier, done: { t_mails: { at: '09:12' }, t_alertes: { at: '10:40' } }, vol: { t_mails: 42, t_alertes: 7 }, cpt: { md: 120, mf: 78 }, note: '' });
   store.put('memos', { texte: 'Commander des fournitures pour l’accueil', date: todayISO() });
   store.put('inbox', { texte: 'Entretien avec Léa lundi 9h', source: 'montre', recu: new Date().toISOString(),
     analyse: { action: 'tache', ok: false, raisons: ['plusieurs Léa possibles'], titre: 'Entretien avec Léa', cat: 'entretien', date: j(7), debut: '09:00', fin: '10:00', collabs: [], candidats: [c.lea1, c.lea2] } });
