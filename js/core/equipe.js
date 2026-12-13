@@ -6,6 +6,7 @@
 
 import { TYPES_ABSENCE } from './defaults.js';
 import { addDays, diffDays } from './dates.js';
+import { recurrenceValide } from './backoffice.js';
 
 export const nomComplet = c => `${c.prenom} ${c.nom}`.trim();
 export const initiales = c => `${c.prenom?.[0] ?? ''}${c.nom?.[0] ?? ''}`.toUpperCase();
@@ -17,8 +18,15 @@ export const actifLe = (c, date) => c.actif !== false && (!c.entree || c.entree 
 export function absencesLe(absences, date, { inclureDemandees = true } = {}) {
   const out = [];
   for (const a of absences) {
-    if (!a.du || a.du > date || (a.au || a.du) < date) continue;
+    // au vide : un seul jour, sauf absence répétée ou marquée sans fin (long arrêt sans date de retour).
+    const fin = a.au || (a.rec || a.sansFin ? '9999-12-31' : a.du);
+    if (!a.du || a.du > date || fin < date) continue;
     if (a.statut === 'refusee' || (!inclureDemandees && a.statut === 'demandee')) continue;
+    if (a.rec) {
+      if (!recurrenceValide(a.rec, a.du, date)) continue;
+      out.push({ ...a, portion: a.portionDebut || 'journee', absent: typeAbsence(a.type).absent });
+      continue;
+    }
     let portion = 'journee';
     if (a.du === date && a.portionDebut && a.portionDebut !== 'journee') portion = a.portionDebut;
     if ((a.au || a.du) === date && a.portionFin && a.portionFin !== 'journee') portion = a.du === date && portion !== 'journee' ? portion : a.portionFin;
