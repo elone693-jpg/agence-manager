@@ -62,7 +62,8 @@ export function proposerMois(o) {
   const libres = c => possibles.filter(d => fenetre.has(d) && opt.absence(c.id, d) !== 'journee' && !(opt.eviterBO && opt.service(c.id, d) === 'journee')).length;
   const ordre = [...opt.collabs].sort((a, b) => libres(a) - libres(b) || String(a.prenom).localeCompare(String(b.prenom), 'fr'));
 
-  const regles = opt.regles ?? [];
+  // Une consigne « du mois » ne vaut que pour ce mois-là.
+  const regles = (opt.regles ?? []).filter(r => !r.mois || r.mois === opt.mois);
   const exclus = new Set(regles.filter(r => r.type === 'exclure').map(r => r.collab));
   const res = [];
   for (const c of ordre) {
