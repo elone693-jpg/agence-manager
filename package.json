@@ -5,6 +5,8 @@
   "description": "Pilotage manager d'agence : planning, absences, obligations, capture vocale. PWA sans serveur.",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "start": "node scripts/serve.mjs 8642"
+    "start": "node scripts/serve.mjs 8642",
+    "e2e": "node tests-e2e/parcours.cjs",
+    "verifier": "npm test && node scripts/verifier-cache.mjs && node tests-e2e/parcours.cjs"
   }
 }
