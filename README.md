@@ -67,6 +67,14 @@ Réglages → **Outil back office** : AgenceManager lit en lecture seule le fich
 - **Jours de back office** : calculés par le moteur de rotation du back office lui-même (sa page publiée, relue chaque jour), exécuté dans un Worker isolé. Une règle de rotation modifiée là-bas est prise en compte sans rien changer ici. Repère « BO » dans la grille de présence.
 - **Correspondance des collaborateurs** : proposée automatiquement (prénom, nom, orthographe voisine signalée « à vérifier »), modifiable. Un collaborateur non relié n'apporte ni absence ni jour de back office.
 
+## Fusion du back office dans AgenceManager : état
+
+Conception : `docs/superpowers/specs/2026-12-13-fusion-back-office-design.md`. Livraison en 5 étapes ; l'ancien outil reste l'outil de saisie jusqu'à l'étape 4.
+
+- Étape 1 (version 1.13.0, faite) : cœur sans changement visible. `js/core/rotation.js` (calendrier du back office : fériés de métropole et décisions de la direction ; moteur de rotation), `js/core/conversionBO.js` (données de l'ancien outil vers AgenceManager), `js/core/bureaux.js` (jours à risque, bureaux). Les absences acceptent une répétition (`rec`) et l'absence sans fin (`sansFin`).
+- Preuve de conformité : `tests/rotation-conformite.test.mjs` compare jour par jour l'ancien moteur (`tests/fixtures/rotation-back-office.html`) et le nouveau, sur un scénario écrit et 200 jeux aléatoires, plus les bureaux et les jours à risque.
+- Étapes suivantes : écrans, migration, bascule, rappel de 17 h et fermeture de l'ancien site.
+
 ## Agenda de l'iPhone (dans les deux sens)
 
 **App → Calendrier.** Option *Réglages → Agenda de l'iPhone → Publier mes tâches et absences*. À chaque synchronisation, si quelque chose a changé, l'app republie un fichier `.ics` dans un **gist secret** de votre compte (non listé, lisible seulement avec son adresse). L'iPhone s'abonne une fois à ce lien (bouton *S'abonner sur cet appareil*) : le calendrier « AgenceManager » apparaît alors dans Calendrier, sur le Mac et sur l'Apple Watch, mis à jour selon le réglage *Nouvelles données* d'iOS (15 min à 1 h). La clé d'accès doit avoir l'autorisation **Gists** en lecture et écriture. Noms en initiales par défaut, aucun motif d'absence, rendez-vous importés jamais renvoyés.
