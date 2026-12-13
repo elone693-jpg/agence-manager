@@ -1,6 +1,6 @@
 # Fusion de « Rotation back office » dans AgenceManager
 
-Date : 13 décembre 2026. Statut : conception à valider.
+Date : 13 décembre 2026. Statut : conception à valider (relue par un constructeur, questions tranchées).
 
 ## Intention
 
@@ -99,6 +99,7 @@ Règle de comptage pour la rotation : une absence compte si son type a `absent: 
 | `boTaches` | id | `nom`, `desc`, `creneau` (`matin`/`apresmidi`), `ordre` |
 | `boAffectations` | lundi `AAAA-MM-JJ` | `cells[date] = {ids:[collabId], mode:'echange'|'decale'}` |
 | `boOrdres` | date | `{depuis, ordre:[collabId]}` |
+| `boCalendrier` | date | `{etat:'ferme'|'ouvert', motif}` : décision de la direction |
 | `boJournal` | date | `done[tacheId] = {at:'HH:MM'}`, `vol[tacheId]`, `cpt {md, mf}`, `note` |
 
 Le champ `by` du journal (compte claude.ai) n'est pas repris.
@@ -119,7 +120,7 @@ Les anciens champs (`actif`, `depot`, `page`, `correspondance`) servent seulemen
 Réécriture fidèle de `compute(from, to)` de l'ancien `index.html` (lignes 864-930 environ), en fonction pure :
 
 ```
-calculerRotation({ from, to, equipe, absenceDe(collab, date, creneau), estOuvre(date),
+calculerRotation({ from, to, equipe, absenceDe(collab, date, creneau), ferie(date) → nom ou '',
                    affectations, ordres, reglages }) → { [date]: jour }
 ```
 
@@ -129,27 +130,40 @@ Fidélité exigée : file d'attente, rebasage par `ordres`, échange (titulaire 
 
 Sont aussi portés : `effMap` / jours à risque, `deskPlan` (bureaux), calculs d'équité et d'activité, `parseBulk` (saisie en masse).
 
-### Jours fériés : écart connu
+### Calendrier du back office (décision du manager)
 
-L'ancien outil applique les fériés de métropole (11 jours). AgenceManager applique ceux du territoire réglé (`js/core/dates.js`, `TERRITOIRES` et `USAGES`) : pour la Guadeloupe, le 27 mai en plus, et les jours chômés d'usage cochés dans Réglages (lundi gras, mardi gras, mercredi des Cendres, Vendredi saint, 21 juillet, 2 novembre). Après fusion, la rotation utilisera le calendrier d'AgenceManager (`estOuvre`), seule source de vérité.
+L'agence travaille les fériés propres à la Guadeloupe et les jours chômés d'usage. La rotation garde donc le calendrier de l'ancien outil : fériés de métropole seulement (11 jours, Pâques, Ascension et Pentecôte calculés), indépendamment du territoire réglé pour la planification managériale.
 
-Conséquence : sur ces jours, l'ancien outil plaçait quelqu'un de back office et le nouveau ne le fera pas, et toute la file glisse d'un jour ensuite. Voir la question ouverte n° 1 et la règle de non-modification du passé.
+Le manager peut corriger à la main, en cas de décision de la direction :
+
+- nouvelle collection `boCalendrier`, clé = date : `{ etat: 'ferme' | 'ouvert', motif }` ;
+- `ferme` : jour non travaillé pour la rotation (personne de back office, la file ne bouge pas, comme un férié) ;
+- `ouvert` : jour férié de métropole travaillé exceptionnellement (rotation normale ce jour-là) ;
+- saisie depuis le Planning back office (toucher un jour : « Fermer ce jour » / « Ouvrir ce jour », motif facultatif, prérempli « Décision de la direction ») et liste dans Réglages → Back office ;
+- un jour `ferme` à venir fait passer les jours suivants d'un cran : l'aperçu des conséquences (comme pour un échange) le montre avant de valider ;
+- un jour passé peut être modifié, avec un avertissement : cela change l'historique et toute la file qui suit.
+
+La planification managériale (Planifier, Présence) garde son propre calendrier (`TERRITOIRES`, `USAGES`) ; les exceptions `boCalendrier` ne s'y appliquent pas (choix du constructeur).
+
+Avec le même calendrier et le même moteur, le contrôle de conformité doit donner zéro écart. Tout écart est un défaut du portage, sauf ceux causés par la déduplication d'absences, listés avec leur cause.
 
 ## Règle de non-modification du passé
 
-Après migration, les jours antérieurs à la date de bascule doivent rester identiques. Mécanisme : à la migration, chaque jour passé dont le résultat du nouveau moteur diffère de l'ancien reçoit une affectation explicite (`boAffectations`, mode `decale`) qui fige l'ancien résultat. Le rapport de migration liste ces jours. Pour l'avenir, aucune fixation : le nouveau moteur fait foi.
+Les jours antérieurs à la bascule doivent rester identiques. Le contrôle de conformité le vérifie avant « Appliquer » : un écart passé bloque l'application (« Appliquer » grisé, liste des jours et des causes). Les écarts futurs sont affichés et demandent une seule case « J'ai vu ces écarts » (choix du constructeur).
+
+Le manager ne prend pas de tours de back office : la règle « le manager n'est jamais dans la rotation » ne change rien au résultat.
 
 ## Migration (Réglages → Back office → « Reprendre les données du back office »)
 
 1. Lecture du dernier `donnees.json` du dépôt du back office (code de lecture existant dans `js/ui/ctx.js`, `actualiserBO`).
 2. Équipe : chaque membre du back office est associé à un collaborateur d'AgenceManager via `correspondance` existante ; sans correspondance, le manager choisit dans l'aperçu « associer à… » ou « créer ». Les champs du back office vont dans `bo`.
-3. Absences : converties (`TYPES_BO` de `js/core/backoffice.js` pour les types, portion vers `portionDebut`/`portionFin`, `rec` repris, statut `validee`). Doublons : si une absence d'AgenceManager couvre les mêmes jours pour la même personne, celle d'AgenceManager est gardée et celle du back office ignorée ; chevauchement partiel : les deux sont listées dans l'aperçu, le manager choisit.
+3. Absences : converties (`TYPES_BO` de `js/core/backoffice.js` pour les types, portion vers `portionDebut`/`portionFin`, `rec` repris, statut `validee`). Doublons : si une absence d'AgenceManager qui compte (type `absent: true`, statut non `refusee`) couvre tous les jours et créneaux de celle du back office pour la même personne, celle d'AgenceManager est gardée et celle du back office ignorée. Sinon (télétravail, absence refusée, couverture partielle) celle du back office est importée ; les chevauchements sont listés dans l'aperçu (choix du constructeur).
 4. `taches`, `affectations`, `ordres`, `journal`, `reglages` : copiés avec les identifiants de collaborateurs traduits.
 5. Contrôle de conformité, affiché dans l'aperçu : ancien moteur (exécuté comme aujourd'hui dans le Worker, sur les données d'origine) contre nouveau moteur (sur les données migrées), du début du back office à aujourd'hui + 6 mois, jour par jour et créneau par créneau. Résultat : « 412 jours identiques, 3 différences » avec la liste et la cause probable (férié local, absence fusionnée…).
-6. Bouton « Appliquer » : écrit tout en une fois, fige les jours passés différents (voir ci-dessus), note `migreLe`. Annulable : sauvegarde complète du store prise juste avant, restaurable depuis Réglages pendant 30 jours.
+6. Bouton « Appliquer » : écrit tout en une fois et note `migreLe`. Chaque élément créé porte `origine: 'bo-migration'` ; les champs `bo` ajoutés aux fiches existantes sont listés dans `reglages.backoffice.migration`. « Annuler la migration » (Réglages, tant que le manager n'a rien modifié dans le back office fusionné) supprime ces éléments et retire ces champs, sans toucher au reste du store (choix du constructeur : une sauvegarde restaurée perdrait contre les versions plus récentes des autres appareils, la fusion étant LWW).
 7. Le dépôt du back office n'est jamais modifié : il reste l'archive et permet de recommencer.
 
-Une migration relancée plus tard (si le manager a continué à saisir dans l'ancien outil) remplace les données `bo*` importées et ré-applique la déduplication des absences.
+Relancer la migration n'est possible qu'avant la bascule : annuler puis reprendre. Après la bascule (première modification de données `bo*` dans AgenceManager), le bouton disparaît (choix du constructeur).
 
 ## Écrans
 
@@ -159,6 +173,7 @@ Une migration relancée plus tard (si le manager a continué à saisir dans l'an
 - **Fiche collaborateur** : section Back office (dans la rotation, ordre, jours à éviter, entrée et sortie de rotation, doublure).
 - **Absences** : champ « Se répète » (hebdo, une semaine sur deux, mensuel par rang) et saisie en masse (coller un tableau).
 - **Planifier** : `serviceBO` et `absencesBO` de `js/ui/ctx.js` sont remplacés par le moteur interne ; « Éviter les jours de back office » fonctionne sans lien externe.
+- **Exceptions de calendrier** : « Fermer ce jour » / « Ouvrir ce jour » dans le Planning back office, liste dans Réglages → Back office.
 
 Style : composants et classes CSS existants d'AgenceManager (cartes, puces, `.sem-*`), pas de reprise du CSS de l'ancien outil.
 
@@ -180,6 +195,9 @@ Chaque étape est mise en ligne séparément ; l'ancien outil reste l'outil de s
 
 Découpage en fichiers des écrans, forme exacte des sous-onglets, graphiques d'Activité (SVG simple comme l'original), noms des fonctions, ordre interne des étapes 1 et 2, rédaction des textes d'aperçu.
 
-## Questions ouvertes
+## Décisions du manager (13 déc.)
 
-1. Jours fériés : l'agence travaille-t-elle les fériés propres à la Guadeloupe (27 mai, jours gras…) ? Si oui, la rotation doit garder le calendrier de métropole et la conception change (réglage de calendrier propre au back office).
+- Seul le manager utilise les outils.
+- Approche A, portage complet par étapes.
+- L'agence travaille les fériés locaux ; le manager peut fermer ou ouvrir un jour à la main sur décision de la direction.
+- Le manager ne prend pas de tours de back office.
