@@ -5,7 +5,7 @@
 
 const MARQUEUR = '/* ---------- démarrage';
 
-// exporter (tests de conformité) : ['deskPlan', 'effMap'] → renvoie aussi ces calculs de l'ancien outil.
+// exporter (tests de conformité) : ['deskPlan', 'effMap', 'plan'] → renvoie aussi ces calculs de l'ancien outil.
 export function executerMoteur(html, payload, { today, from, to, exporter = null }) {
   const m = /<script>([\s\S]*)<\/script>/.exec(html);
   if (!m || !m[1].includes(MARQUEUR)) throw new Error('Moteur du back office introuvable dans la page publiée.');
@@ -33,6 +33,7 @@ export function executerMoteur(html, payload, { today, from, to, exporter = null
   if (!exporter) return reduits;
   const extras = {};
   for (const nom of exporter) {
+    if (nom === 'plan') { extras.plan = jours; continue; } // plan complet (absents compris), pour les tests
     if (!sortie.m[nom]) throw new Error(`Moteur du back office : ${nom} introuvable.`);
     extras[nom] = sortie.m[nom](from, to);
   }
