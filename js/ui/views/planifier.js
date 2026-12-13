@@ -177,11 +177,6 @@ function vueSemaine(lundi, props, collabs) {
   <p class="tiny faint" style="margin:-6px 0 16px">Trait plein : rendez-vous créé (cliquez pour l’ouvrir). Pointillés : proposé, pas encore créé ; ajustez-le et créez-le depuis la vue Mois.</p>`;
 }
 
-export function changerVue(v) {
-  etatUi().vuePlanif = v;
-  ui.vuePlanif = v;
-}
-
 export function changerSemaine(delta) {
   const u = etatUi();
   u.semainePlanif = addDays(semaineCourante(), delta);

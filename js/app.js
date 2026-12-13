@@ -1,6 +1,6 @@
 // Point d'entrée : navigation, actions de l'interface, saisie/dictée, synchro automatique.
 
-import { store, ui, sauverUi, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi, categories } from './ui/ctx.js';
+import { store, ui, sauverUi, choisirVue, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi, categories } from './ui/ctx.js';
 import { $, esc, toast, ouvrirDialogue, confirmer, telecharger, ICONES } from './ui/dom.js';
 import { ouvrirTache, ouvrirAbsence, ouvrirCollab } from './ui/forms.js';
 import { basculerFait } from './ui/views/commun.js';
@@ -135,9 +135,9 @@ const ACTIONS = {
   'filtre-taches': el => { ui.filtreTaches = el.dataset.f; sauverUi(); history.replaceState(null, '', '#/taches'); rendre(); },
   'filtre-cat': el => { const c = el.dataset.cat; ui.catsTaches = ui.catsTaches.includes(c) ? ui.catsTaches.filter(x => x !== c) : [...ui.catsTaches, c]; sauverUi(); rendre(); },
   'onglet-equipe': el => { ui.ongletEquipe = el.dataset.o; sauverUi(); rendre(); },
-  'vue-planning': el => { ui.vuePlanningMobile = el.dataset.v; sauverUi(); rendre(); },
-  'plage-presence': el => { ui.plagePresence = el.dataset.v; sauverUi(); rendre(); },
-  'vue-planif': el => { vPlanifier.changerVue(el.dataset.v); sauverUi(); rendre(); },
+  'vue-planning': el => { choisirVue('vuePlanningMobile', el.dataset.v); rendre(); },
+  'plage-presence': el => { choisirVue('plagePresence', el.dataset.v); rendre(); },
+  'vue-planif': el => { choisirVue('vuePlanif', el.dataset.v); rendre(); },
   'planif-semaine': el => { vPlanifier.changerSemaine(Number(el.dataset.delta)); rendre(); },
   presence: el => { vEquipe.deplacerPresence(Number(el.dataset.delta)); rendre(); },
   'nouveau-collab': () => ouvrirCollab(),

@@ -55,17 +55,20 @@ export const ui = {
   rechercheTaches: '',
   ongletEquipe: 'presence',
   debutPresence: semaineParDefaut(today0),
-  // Affichages au choix (retenus d'une ouverture à l'autre) : planning iPhone jour/semaine,
-  // présence semaine/15 jours, planificateur mois/semaine.
-  vuePlanningMobile: 'jour',
-  plagePresence: '15j',
-  vuePlanif: 'mois',
   ...(lire(CLE_UI) ?? {}),
 };
+// Affichages : la semaine par défaut sur iPhone ; mois et 15 jours sur Mac. Seuls les choix faits
+// en touchant les boutons sont retenus (ui.vues) : les anciennes valeurs enregistrées d'office sont ignorées.
+const SUR_IPHONE = typeof matchMedia === 'function' && matchMedia('(max-width: 860px)').matches;
+const VUES_DEFAUT = SUR_IPHONE
+  ? { vuePlanningMobile: 'semaine', plagePresence: 'semaine', vuePlanif: 'semaine' }
+  : { vuePlanningMobile: 'semaine', plagePresence: '15j', vuePlanif: 'mois' };
+ui.vues = ui.vues ?? {};
+Object.assign(ui, VUES_DEFAUT, ui.vues);
+export const choisirVue = (cle, valeur) => { ui[cle] = valeur; ui.vues[cle] = valeur; sauverUi(); };
 // Une réouverture le lendemain doit revenir sur la semaine en cours.
 if (ui.jour < today0) { ui.jour = today0; ui.semaine = semaineParDefaut(today0); ui.debutPresence = semaineParDefaut(today0); }
-export const sauverUi = () => ecrire(CLE_UI, { filtreTaches: ui.filtreTaches, ongletEquipe: ui.ongletEquipe, catsTaches: ui.catsTaches,
-  vuePlanningMobile: ui.vuePlanningMobile, plagePresence: ui.plagePresence, vuePlanif: ui.vuePlanif });
+export const sauverUi = () => ecrire(CLE_UI, { filtreTaches: ui.filtreTaches, ongletEquipe: ui.ongletEquipe, catsTaches: ui.catsTaches, vues: ui.vues });
 
 export const today = () => todayISO();
 export const equipe = () => store.list('equipe').sort((a, b) => (a.prenom + a.nom).localeCompare(b.prenom + b.nom, 'fr'));
