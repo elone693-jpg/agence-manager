@@ -62,7 +62,15 @@ export class Store {
   categorie(id) { return this.categories().find(c => c.id === id) ?? { id, nom: id, couleur: '#8a8f98', duree: 60 }; }
 
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  emit() { for (const fn of this.listeners) fn(); }
+  emit() { if (this.suspendu) { this.enAttente = true; return; } for (const fn of this.listeners) fn(); }
+  // Plusieurs écritures, une seule émission (reprise du back office : des centaines d'éléments).
+  lot(fn) {
+    const deja = this.suspendu;
+    this.suspendu = true;
+    try { return fn(); } finally {
+      if (!deja) { this.suspendu = false; this.enAttente = false; this.emit(); }
+    }
+  }
 
   replace(data) { this.data = data; for (const c of COLLECTIONS) this.data[c] ??= {}; this.emit(); }
 }

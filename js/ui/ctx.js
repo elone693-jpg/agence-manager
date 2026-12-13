@@ -83,7 +83,8 @@ export const today = () => todayISO();
 export const equipe = () => store.list('equipe').sort((a, b) => (a.prenom + a.nom).localeCompare(b.prenom + b.nom, 'fr'));
 export const equipeActive = () => equipe().filter(c => c.actif !== false);
 // Absences : celles saisies ici + celles du back office (lecture seule, source 'bo').
-export const absences = () => [...store.list('absences'), ...absencesBO()];
+// Les absences du back office reprises en double (doublon) restent dans le store pour la rotation passée, jamais affichées.
+export const absences = () => [...store.list('absences').filter(a => !a.doublon), ...absencesBO()];
 export const taches = () => store.list('taches');
 export const rdvs = () => store.list('agenda');
 // avecAgenda : ajoute les rendez-vous importés de l'iPhone (lecture seule).
@@ -254,7 +255,8 @@ export const boRelie = () => reglagesBO().actif && !!bo.cache?.payload;
 let memoAbsBO = { cle: '', val: [] };
 export function absencesBO() {
   const r = reglagesBO();
-  if (!r.actif || !bo.cache?.payload) return [];
+  // Après la reprise, ces absences sont dans le store : les relire ici les compterait deux fois.
+  if (!r.actif || !bo.cache?.payload || r.migreLe) return [];
   const cle = `${bo.cache.lu}|${JSON.stringify(r.correspondance)}|${today()}`;
   if (memoAbsBO.cle !== cle) memoAbsBO = { cle, val: absencesPourAM(joursAbsenceBO(bo.cache.payload, addDays(today(), -60), addDays(today(), 200)), r.correspondance) };
   return memoAbsBO.val;

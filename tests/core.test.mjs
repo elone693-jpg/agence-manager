@@ -335,3 +335,17 @@ test('prochaineOccurrence : premier jour d’une absence répétée dans la pér
   const simple = { id: 's', collab: 'a', du: '2026-12-10', au: '2026-12-18', statut: 'validee' };
   assert.equal(prochaineOccurrence(simple, '2026-12-15', '2026-12-20'), '2026-12-15');
 });
+
+test('store.lot : une seule émission pour plusieurs écritures', () => {
+  const s = new Store(); let n = 0; s.onChange(() => n++);
+  s.lot(() => { s.put('absences', { id: 'a', du: '2026-12-01' }); s.put('absences', { id: 'b', du: '2026-12-02' }); });
+  assert.equal(n, 1); assert.equal(s.list('absences').length, 2);
+});
+
+test('store.lot : émet même si la fonction lève, et l’erreur remonte', () => {
+  const s = new Store(); let n = 0; s.onChange(() => n++);
+  assert.throws(() => s.lot(() => { s.put('absences', { id: 'a', du: '2026-12-01' }); throw new Error('x'); }), /x/);
+  assert.equal(n, 1);
+  s.put('absences', { id: 'b', du: '2026-12-02' });
+  assert.equal(n, 2);
+});
