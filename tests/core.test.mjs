@@ -247,3 +247,32 @@ test('obligation mensuelle abandonnée pour arrêt : « non dû » au lieu de «
   const sansArret = taches.map(t => ({ ...t, nonDu: undefined }));
   assert.equal(echeancier({ obligations: ob, taches: sansArret, equipe, today: '2026-12-29' })[0].etat, 'retard');
 });
+
+// ---------- Absences répétées et sans fin (fusion du back office) ----------
+const absRep = extra => ({ collab: 'a', type: 'tempspartiel', statut: 'validee', portionDebut: 'journee', portionFin: 'journee', ...extra });
+test('absence répétée chaque mercredi après-midi, sans date de fin', () => {
+  const l = [absRep({ du: '2026-10-07', au: '', portionDebut: 'apresmidi', portionFin: 'apresmidi', rec: { freq: 'hebdo', jours: [2], tous: 1 } })];
+  assert.equal(absencesLe(l, '2026-10-14')[0].portion, 'apresmidi');
+  assert.equal(absencesLe(l, '2026-10-15').length, 0);
+  assert.equal(absencesLe(l, '2027-06-02').length, 1);
+});
+test('absence répétée une semaine sur deux, avec date de fin', () => {
+  const l = [absRep({ du: '2026-10-05', au: '2026-11-30', rec: { freq: 'hebdo', jours: [0], tous: 2 } })];
+  assert.equal(absencesLe(l, '2026-10-12').length, 0);
+  assert.equal(absencesLe(l, '2026-10-19').length, 1);
+  assert.equal(absencesLe(l, '2026-12-14').length, 0);
+});
+test('absence répétée mensuelle : dernier vendredi', () => {
+  const l = [absRep({ du: '2026-10-01', au: '', rec: { freq: 'mensuel', rang: 5, jour: 4 } })];
+  assert.equal(absencesLe(l, '2026-10-30').length, 1);
+  assert.equal(absencesLe(l, '2026-10-23').length, 0);
+});
+test('absence sans fin', () => {
+  const l = [absRep({ type: 'maladie', du: '2026-10-05', au: '', sansFin: true })];
+  assert.equal(absencesLe(l, '2028-01-03').length, 1);
+});
+test('absence sans date de fin ni répétition : un seul jour (inchangé)', () => {
+  const l = [absRep({ type: 'conges', du: '2026-10-05', au: '' })];
+  assert.equal(absencesLe(l, '2026-10-05').length, 1);
+  assert.equal(absencesLe(l, '2026-10-06').length, 0);
+});
