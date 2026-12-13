@@ -5,6 +5,8 @@ import { nomCollab } from './ctx.js';
 import { planBO } from './bo.js';
 import { addDays, fmtMois, mondayOf } from '../core/dates.js';
 import { dutyIds } from '../core/rotation.js';
+import { BUREAUX, ROT } from '../core/bureaux.js';
+import { bureauxSemaine } from './views/boAnalyses.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
 const STYLE = `body{font:12px -apple-system,Helvetica,Arial,sans-serif;margin:16mm;color:#111}h1{font-size:18px;margin:0 0 10px}
@@ -46,4 +48,15 @@ export function imprimerMois(ym) {
   imprimer(`Back office ${fmtMois(`${ym}-01`)}`, `<h1>Back office : ${esc(fmtMois(`${ym}-01`))}</h1>
     <table><thead><tr>${JOURS.map(j => `<th>${j}</th>`).join('')}</tr></thead>
     <tbody>${semaines.map(s => `<tr>${s.map(cellule).join('')}</tr>`).join('')}</tbody></table>`);
+}
+
+// Bureaux du mois : un tableau par semaine, une ligne par bureau.
+export function imprimerBureaux(ym) {
+  const { semaines } = semainesDuMois(ym), ordre = ['O3', ...ROT];
+  const bloc = jours => {
+    const bp = bureauxSemaine(jours[0]);
+    return `<h2 style="font-size:14px;margin:14px 0 6px">Semaine du ${Number(jours[0].slice(8))}/${jours[0].slice(5, 7)}</h2><table><thead><tr><th>Bureau</th>${jours.map((d, i) => `<th>${JOURS[i]} ${Number(d.slice(8))}</th>`).join('')}</tr></thead>
+      <tbody>${ordre.map(id => `<tr><th>${esc(BUREAUX[id].nom)}</th>${jours.map(d => { const y = bp[d]; return y ? `<td>${y.desks[id] ? esc(nomCollab(y.desks[id])) : ''}</td>` : '<td class="ferie">–</td>'; }).join('')}</tr>`).join('')}</tbody></table>`;
+  };
+  imprimer(`Bureaux ${fmtMois(`${ym}-01`)}`, `<h1>Bureaux : ${esc(fmtMois(`${ym}-01`))}</h1>${semaines.map(bloc).join('')}`);
 }
