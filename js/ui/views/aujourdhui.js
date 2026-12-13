@@ -6,8 +6,9 @@ import { ligneInst, vide, majuscule } from './commun.js';
 import { replanifications, occurrencesADeplacer, propositions, moisParDefaut } from '../planif.js';
 import { addDays, fmtLong, fmtJour, mondayOf, range, fmtMois } from '../../core/dates.js';
 import { aPlanifier, enRetard } from '../../core/agenda.js';
-import { absencesLe, presence, typeAbsence } from '../../core/equipe.js';
+import { absencesLe, finAbsence, presence, typeAbsence } from '../../core/equipe.js';
 import { echeancier, ETATS } from '../../core/obligations.js';
+import { carteBO } from './carteBO.js';
 
 export const titre = () => {
   const h = new Date().getHours();
@@ -33,7 +34,7 @@ export function render() {
     .map(x => ({ x, ...presence(equipe(), absences(), x) })).filter(p => p.effectif && p.presents < seuil);
   const absJour = absencesLe(absences(), d).filter(a => a.statut !== 'refusee');
   const finSem = addDays(mondayOf(d), 6);
-  const absSemaine = absences().filter(a => a.statut !== 'refusee' && a.du <= finSem && (a.au || a.du) >= d && !absJour.some(x => x.id === a.id))
+  const absSemaine = absences().filter(a => a.statut !== 'refusee' && a.du <= finSem && finAbsence(a) >= d && !absJour.some(x => x.id === a.id))
     .sort((a, b) => a.du.localeCompare(b.du));
   const demain = insts(addDays(d, 1), addDays(d, 1), { avecAgenda: true }).filter(i => i.statut !== 'annule');
 
@@ -77,6 +78,8 @@ export function render() {
           <button class="btn small" data-act="planifier-oblig" data-oblig="${esc(r.obligation.id)}" data-collab="${esc(r.collab?.id ?? '')}">Planifier</button>
         </div>`).join('') || vide('Aucune échéance proche.')}</div>
     </section>
+
+    ${carteBO(d)}
 
     ${carteObjectifs(objectifs, aDate)}
 

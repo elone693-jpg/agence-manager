@@ -5,6 +5,7 @@
 
 import { addDays, murVersUtc, fuseauAppareil } from './dates.js';
 import { initiales } from './equipe.js';
+import { recurrenceValide } from './backoffice.js';
 
 const esc = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const d8 = iso => iso.replace(/-/g, '');
@@ -25,7 +26,8 @@ export function fold(line) {
 }
 
 // insts : instances (voir agenda.instances) ; absences : absences validées.
-export function buildIcs({ insts, absences = [], equipe = [], categorie, nomsComplets = false, rappelMinutes = null, now = new Date(), fuseau = fuseauAppareil() }) {
+// fin : horizon d'export ; une absence sans fin s'y arrête, une absence répétée y est découpée jour par jour.
+export function buildIcs({ insts, absences = [], fin = null, equipe = [], categorie, nomsComplets = false, rappelMinutes = null, now = new Date(), fuseau = fuseauAppareil() }) {
   const who = id => { const c = equipe.find(x => x.id === id); return !c ? '' : nomsComplets ? `${c.prenom} ${c.nom}` : `${initiales(c).split('').join('.')}.`; };
   const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AgenceManager//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'X-WR-CALNAME:AgenceManager', `X-WR-TIMEZONE:${fuseau}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT15M', 'X-PUBLISHED-TTL:PT15M'];
@@ -50,12 +52,19 @@ export function buildIcs({ insts, absences = [], equipe = [], categorie, nomsCom
     }
     L.push('END:VEVENT');
   }
+  // Libellé générique : jamais le type ni le motif d'une absence.
+  const evenement = (a, uid, du, au) => L.push('BEGIN:VEVENT', `UID:${uid}@agencemanager`, `DTSTAMP:${stamp(a._t ? new Date(a._t) : now)}`,
+    `DTSTART;VALUE=DATE:${d8(du)}`, `DTEND;VALUE=DATE:${d8(addDays(au, 1))}`,
+    `SUMMARY:${esc(`Absent — ${who(a.collab)}`)}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
   for (const a of absences) {
     if (a.statut !== 'validee') continue;
-    // Libellé générique : jamais le type ni le motif d'une absence.
-    L.push('BEGIN:VEVENT', `UID:abs-${a.id}@agencemanager`, `DTSTAMP:${stamp(a._t ? new Date(a._t) : now)}`,
-      `DTSTART;VALUE=DATE:${d8(a.du)}`, `DTEND;VALUE=DATE:${d8(addDays(a.au || a.du, 1))}`,
-      `SUMMARY:${esc(`Absent — ${who(a.collab)}`)}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
+    const horizon = fin ?? addDays(a.du, 56);
+    if (a.rec) {
+      const der = a.au && a.au < horizon ? a.au : horizon;
+      for (let d = a.du; d <= der; d = addDays(d, 1)) if (recurrenceValide(a.rec, a.du, d)) evenement(a, `abs-${a.id}-${d8(d)}`, d, d);
+      continue;
+    }
+    evenement(a, `abs-${a.id}`, a.du, a.au || (a.sansFin ? horizon : a.du));
   }
   L.push('END:VCALENDAR');
   return L.map(fold).join('\r\n') + '\r\n';

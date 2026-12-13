@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie } from '../js/core/saisieAbsences.js';
+import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie, libelleRepetition } from '../js/core/saisieAbsences.js';
 import { absencesLe } from '../js/core/equipe.js';
 
 const base = { collab: 'marc', type: 'conges', du: '2026-12-16', au: '2026-12-16', portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '', repete: 'non' };
@@ -92,4 +92,11 @@ test('saisie en masse : doublon ignoré, chevauchement signalé', () => {
   const abs = absencesDeSaisie([a, b, { err: 'x' }]);
   assert.equal(abs.length, 1);
   assert.deepEqual(abs[0], { collab: 'marc', type: 'conges', du: '2027-01-15', au: '2027-01-20', portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '' });
+});
+
+test('libellé d’une répétition', () => {
+  assert.equal(libelleRepetition({ freq: 'hebdo', jours: [2], tous: 1 }), 'chaque mercredi');
+  assert.equal(libelleRepetition({ freq: 'hebdo', jours: [0, 4], tous: 2 }), 'un lundi et vendredi sur deux');
+  assert.equal(libelleRepetition({ freq: 'mensuel', rang: 5, jour: 4 }), 'le dernier vendredi du mois');
+  assert.equal(libelleRepetition({ freq: 'mensuel', rang: 1, jour: 0 }), 'le 1er lundi du mois');
 });

@@ -236,6 +236,58 @@ async function deplacerParBouton(page, selecteur) {
       verifier(Number((await tuile.locator('b').innerText()).trim()) >= 1, 'aucun jour saisi');
       await mac.click('[data-act="bo-sousvue"][data-v="planning"]'); await mac.waitForTimeout(150);
     });
+    // Carte du jour, fiche et absences : un mardi fixe, pour que la liste du jour existe quel que soit le jour du test.
+    const mardi = await (async () => {
+      const ctx = await navigateur.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
+      await page.clock.setFixedTime(new Date('2026-12-15T10:00:00'));
+      page.erreurs = []; page.on('pageerror', e => page.erreurs.push(e.message));
+      await page.goto(`${URL}#/aujourdhui`); await page.waitForSelector('[data-act="charger-exemple"]'); await page.click('[data-act="charger-exemple"]'); await page.waitForTimeout(300);
+      return page;
+    })();
+    await etape('Mac : carte Back office du jour, cocher une tâche puis recharger', async () => {
+      await aller(mardi, 'aujourdhui');
+      const carte = mardi.locator('.bo-carte');
+      verifier(await carte.count() === 1, 'carte absente');
+      await carte.locator('input[data-bo-tache="t_perso"]').check(); await mardi.waitForTimeout(200);
+      await carte.locator('input[data-bo-cpt="md"]').fill('55'); await carte.locator('input[data-bo-cpt="md"]').press('Tab'); await mardi.waitForTimeout(400);
+      await mardi.reload(); await mardi.waitForTimeout(400);
+      verifier(await mardi.locator('.bo-carte input[data-bo-tache="t_perso"]').isChecked(), 'case décochée après rechargement');
+      verifier((await mardi.locator('.bo-carte input[data-bo-cpt="md"]').inputValue()) === '55', 'compteur perdu');
+    });
+    await etape('Mac : fiche collaborateur, jour à éviter puis Enregistrer', async () => {
+      await aller(mardi, 'equipe'); await mardi.click('[data-act="onglet-equipe"][data-o="membres"]'); await mardi.waitForTimeout(200);
+      const id = await mardi.locator('[data-act="ouvrir-collab"]').first().getAttribute('data-id');
+      await mardi.click(`[data-act="ouvrir-collab"][data-id="${id}"]`); await mardi.waitForTimeout(200);
+      await mardi.locator('#f-collab input[name="boEviter"][value="1"]').check();
+      await mardi.click('[type="submit"][form="f-collab"]'); await mardi.waitForTimeout(300);
+      await mardi.click(`[data-act="ouvrir-collab"][data-id="${id}"]`); await mardi.waitForTimeout(200);
+      verifier(await mardi.locator('#f-collab input[name="boEviter"][value="1"]').isChecked(), 'mardi à éviter non gardé');
+      await mardi.click('#dlg [data-close]'); await mardi.waitForTimeout(150);
+    });
+    await etape('Mac : absence chaque mercredi après-midi sans date de fin', async () => {
+      await aller(mardi, 'equipe');
+      await mardi.click('[data-act="nouvelle-absence"]'); await mardi.waitForTimeout(200);
+      await mardi.selectOption('#f-abs select[name="repete"]', 'hebdo');
+      await mardi.locator('#f-abs input[name="jours"][value="2"]').check();
+      await mardi.selectOption('#f-abs select[name="portionDebut"]', 'apresmidi');
+      verifier((await mardi.locator('#f-abs input[name="au"]').inputValue()) === '', 'date de fin restée égale au début (une seule occurrence)');
+      await mardi.locator('#f-abs input[name="sansFin"]').check();
+      await mardi.click('[type="submit"][form="f-abs"]'); await mardi.waitForTimeout(300);
+      await mardi.click('[data-act="onglet-equipe"][data-o="absences"]'); await mardi.waitForTimeout(200);
+      verifier((await mardi.locator('#view').innerText()).includes('chaque mercredi'), 'répétition non affichée');
+    });
+    await etape('Mac : saisie en masse de 2 lignes dont 1 en erreur', async () => {
+      await aller(mardi, 'equipe');
+      await mardi.click('[data-act="saisie-masse"]'); await mardi.waitForTimeout(200);
+      await mardi.fill('#f-masse textarea[name="masse"]', 'Marc 12/01/2027 16/01/2027 cp\nPersonne 12/01/2027'); await mardi.waitForTimeout(250);
+      verifier(await mardi.locator('.bo-masse-ok').count() === 1, 'ligne valide non reconnue');
+      verifier(await mardi.locator('.bo-masse-err').count() === 1, 'ligne en erreur non signalée');
+      verifier((await mardi.locator('[data-importer]').innerText()).includes('1'), 'bouton Importer sans le nombre');
+      await mardi.click('[data-importer]'); await mardi.waitForTimeout(300);
+      await mardi.click('[data-act="onglet-equipe"][data-o="absences"]'); await mardi.waitForTimeout(200);
+      verifier((await mardi.locator('#view').innerText()).includes('12 janv.'), 'absence importée absente');
+    });
+    await etape('Mac (mardi) : aucune erreur JavaScript', async () => verifier(!mardi.erreurs.length, mardi.erreurs.join(' | ')));
     await etape('Mac : aucune erreur JavaScript sur tout le parcours', async () => verifier(!mac.erreurs.length, mac.erreurs.join(' | ')));
 
     // ---------- iPhone ----------
