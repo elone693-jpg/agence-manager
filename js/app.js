@@ -24,6 +24,7 @@ import { typeAbsence } from './core/equipe.js';
 import { animerVue, chiffres, celebrer } from './ui/anime.js';
 import { Stage } from './ui/stage.js';
 import { etatObjectifs, franchis } from './core/objectifs.js';
+import { ia, initIA, interpreterConsignes } from './ui/ia.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
 const VERSION = '1.7.1';
@@ -192,6 +193,31 @@ const ACTIONS = {
     store.patch('taches', avant.id, { statut: 'annule', nonDu: true, notes: avant.notes ? `${avant.notes}\n${motif}` : motif });
     toast('Moment abandonné', { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { statut: avant.statut, notes: avant.notes, nonDu: avant.nonDu }) });
   },
+  'planif-ia': async () => {
+    const texte = (ui.consignesBrouillon ?? reglagesPlanif().consignesTexte ?? '').trim();
+    if (!texte) return toast('Écrivez d’abord vos consignes.');
+    ui.iaEnCours = true; rendre();
+    try {
+      const collabs = equipe().filter(c => c.actif !== false && c.id !== moi());
+      const { regles, rejets } = await interpreterConsignes(texte, { today: today(), mois: ui.moisPlanif, collabs });
+      // Les consignes remplacent les précédentes : le texte est la référence.
+      store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles, consignesTexte: texte } });
+      ui.consignesBrouillon = undefined; ui.iaRejets = rejets;
+      toast(regles.length ? `${regles.length} consigne(s) appliquée(s) : propositions recalculées` : 'Aucune consigne applicable');
+    } catch (e) { toast(e.message, { duree: 7000 }); }
+    finally { ui.iaEnCours = false; rendre(); }
+  },
+  'planif-regle-retirer': el => {
+    const avant = reglagesPlanif().regles ?? [];
+    vPlanifier.preference('regles', avant.filter((_, i) => i !== Number(el.dataset.i)));
+    toast('Consigne retirée', { action: 'Annuler', onAction: () => vPlanifier.preference('regles', avant) });
+  },
+  'planif-regles-effacer': () => {
+    const avant = reglagesPlanif();
+    store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...avant, regles: [], consignesTexte: '' } });
+    ui.consignesBrouillon = undefined; ui.iaRejets = [];
+    toast('Consignes retirées', { action: 'Annuler', onAction: () => store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles: avant.regles, consignesTexte: avant.consignesTexte } }) });
+  },
   'bo-suggestions': () => appliquerSuggestionsBO(),
   'jumeler-afficher': () => afficherCodeJumelage(),
   'jumeler-scanner': () => scannerJumelage(),
@@ -211,6 +237,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('input', e => {
   if (e.target.dataset.input === 'recherche-taches') { ui.rechercheTaches = e.target.value; rendre(); }
+  if (e.target.dataset.input === 'consignes-ia') ui.consignesBrouillon = e.target.value;
 });
 
 document.addEventListener('change', async e => {
@@ -489,6 +516,8 @@ initBureau({ store, sync, toast, actions: {
   synchroniser: () => ACTIONS['sync-now'](),
 } });
 bureau.onChange(() => rendre());
+initIA();
+ia.onChange(() => rendre());
 traiterLienJumelage();
 lireRoute();
 brancherCapture($('#capture-top'));

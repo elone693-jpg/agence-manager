@@ -225,3 +225,41 @@ test('longs congés du directeur : jamais d’abandon, report', () => {
   assert.equal(r[0].abandon, false);
   assert.equal(r[0].proposition.date, '2027-01-04');
 });
+
+// ---------- Consignes (règles issues du texte libre) ----------
+test('consigne interdire : pas de double écoute le vendredi, rien la semaine du 7', () => {
+  const regles = [
+    { type: 'interdire', activite: 'de', joursSemaine: [4] },
+    { type: 'interdire', du: '2026-12-07', au: '2026-12-11' },
+  ];
+  const r = proposerMois(base({ regles }));
+  for (const p of r) {
+    assert.ok(!(p.date >= '2026-12-07' && p.date <= '2026-12-11'), p.date);
+    if (p.activite === 'de') assert.notEqual(new Date(`${p.date}T12:00:00Z`).getUTCDay(), 5, p.date);
+  }
+});
+
+test('consigne préférer : Mireille plutôt jeudi ou vendredi, dans le début de mois', () => {
+  const regles = [{ type: 'preferer', collab: 'mireille', joursSemaine: [3, 4] }];
+  const r = proposerMois(base({ regles }));
+  assert.equal(de(r, 'mireille').date, '2026-12-03');
+  assert.equal(em(r, 'mireille').date, '2026-12-04');
+  assert.equal(de(r, 'bastien').date, '2026-12-01', 'Bastien non concerné');
+});
+
+test('consigne horaire : doubles écoutes l’après-midi seulement', () => {
+  const r = proposerMois(base({ regles: [{ type: 'horaire', activite: 'de', apres: '13:30' }] }));
+  assert.ok(toMin(de(r, 'mireille').debut) >= toMin('13:30'));
+  assert.ok(toMin(de(r, 'bastien').debut) >= toMin('13:30'));
+});
+
+test('consigne exclure : collaborateur retiré du mois', () => {
+  const r = proposerMois(base({ regles: [{ type: 'exclure', collab: 'bastien' }] }));
+  assert.ok(r.every(p => p.collab !== 'bastien'));
+  assert.equal(r.length, 2);
+});
+
+test('consigne interdire sur tout le mois : impossible, pas contournée', () => {
+  const r = proposerMois(base({ regles: [{ type: 'interdire', collab: 'mireille', du: '2026-12-01', au: '2026-12-31' }] }));
+  assert.ok(r.filter(p => p.collab === 'mireille').every(p => p.statut === 'impossible'));
+});
