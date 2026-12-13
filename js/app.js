@@ -277,6 +277,9 @@ const ACTIONS = {
     toast(`Nouvel ordre de passage appliqué à partir du ${fmtJour(depuis)}.`);
   },
   'saisie-masse': () => ouvrirSaisieMasse(),
+  'bo-tache-ajout': () => { const ts = store.list('boTaches'); store.put('boTaches', { nom: 'Nouvelle tâche', desc: '', creneau: 'matin', ordre: Math.max(0, ...ts.map(t => t.ordre ?? 0)) + 1 }); },
+  'bo-tache-suppr': el => { const t = store.get('boTaches', el.dataset.id); store.remove('boTaches', el.dataset.id); toast('Tâche supprimée', { action: 'Annuler', onAction: () => store.put('boTaches', t) }); },
+  'bo-cal-retirer': el => { const x = store.get('boCalendrier', el.dataset.date); store.remove('boCalendrier', el.dataset.date); toast('Exception retirée', { action: 'Annuler', onAction: () => store.put('boCalendrier', x) }); },
   'bo-imprimer-mois': el => imprimerMois(el.dataset.mois),
   'bo-imprimer-bureaux': el => imprimerBureaux(el.dataset.mois),
   'bo-periode-equite': el => { vBoAnalyses.choisirPeriode('equite', el.dataset.v); rendre(); },
@@ -342,6 +345,11 @@ document.addEventListener('change', async e => {
     store.put('reglages', { ...r, id: 'general', backoffice: { ...b, correspondance: corr } });
   }
   if (k === 'bo-journal') saisirJournal(el);
+  if (k === 'bo-reglage') {
+    const val = el.type === 'checkbox' ? el.checked : el.dataset.num != null ? Number(el.value) || 0 : el.value;
+    store.put('reglages', { ...r, id: 'general', backoffice: { ...reglagesBO(), [el.dataset.k]: val } });
+  }
+  if (k === 'bo-tache') store.patch('boTaches', el.dataset.id, { [el.dataset.k]: el.dataset.num != null ? Number(el.value) || 0 : el.value });
   if (k === 'bo-ordre-depuis' && ui.boOrdre) { ui.boOrdre = { ...ui.boOrdre, applyFrom: el.value || ui.boOrdre.from }; rendre(); }
   if (k === 'territoire') store.put('reglages', { ...r, id: 'general', territoire: el.value, usagesFeries: [] });
   if (k === 'usage-ferie') {

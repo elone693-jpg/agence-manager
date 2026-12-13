@@ -1,6 +1,7 @@
 import { esc } from '../dom.js';
 import { store, categories, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
 import { proposerCorrespondances } from '../../core/backoffice.js';
+import { boActif, tachesBO } from '../bo.js';
 import { htmlBoutonsJumelage } from '../jumelage.js';
 import { bureau } from '../bureau.js';
 import { TERRITOIRES, USAGES, territoireDuFuseau, feries, fmtJour } from '../../core/dates.js';
@@ -82,6 +83,7 @@ Corps (JSON) : title = Dictée
   </section>
 
   ${sectionBO(cfg)}
+  ${sectionBOFusion()}
 
   ${sectionAgenda(cfg)}
 
@@ -249,5 +251,40 @@ function carteBureau() {
       : `<p class="small muted" style="margin-top:0">L’app a besoin de l’accès au Mac pour joindre GitHub (synchro avec l’iPhone, back office, calendrier), garder une copie des données et enregistrer les exports. Claude affiche sa propre demande.</p>
     <div class="row"><button class="btn primary" data-act="bureau-autoriser">${bureau.acces === 'denied' ? 'Ouvrir les autorisations' : 'Autoriser l’accès'}</button></div>`}
     <p class="tiny faint" style="margin:10px 0 0">Pour reprendre les données du site ou de l’iPhone : « Connecter un autre appareil » sur l’autre appareil, puis ici « Scanner le code du Mac » › « Coller le lien de jumelage ».${bureau.dictee ? '' : ' Dictée : appuyez deux fois sur la touche fn (🌐).'} Raccourcis : ⌘1 à ⌘7 pour les vues, ⌘N pour une tâche.</p>
+  </section>`;
+}
+
+// Back office dans AgenceManager : réglages de la rotation, programme du jour, exceptions de calendrier.
+function sectionBOFusion() {
+  if (!boActif()) {
+    return `<section class="card span-2" id="back-office-fusion"><header><h2>Back office dans AgenceManager</h2></header>
+      <p class="small muted" style="margin-top:0">Les écrans du back office (planning, bureaux, équité, activité, carte du jour) apparaîtront une fois ses données reprises ici. Le dépôt du back office ne sera jamais modifié.</p>
+      <div class="row"><button class="btn" disabled>Reprendre les données du back office</button><span class="tiny muted">disponible à la prochaine version</span></div></section>`;
+  }
+  const b = reglagesBO();
+  const regle = (k, lib) => `<label class="check"><input type="checkbox" data-change="bo-reglage" data-k="${k}" ${b[k] !== false ? 'checked' : ''}> ${lib}</label>`;
+  const tache = t => `<div class="row bo-tache-reglage" style="flex-wrap:wrap;gap:6px;margin-bottom:6px">
+    <input type="text" value="${esc(t.nom)}" data-change="bo-tache" data-id="${esc(t.id)}" data-k="nom" aria-label="Nom de la tâche" style="flex:2 1 160px">
+    <input type="text" value="${esc(t.desc ?? '')}" data-change="bo-tache" data-id="${esc(t.id)}" data-k="desc" placeholder="Description" aria-label="Description" style="flex:3 1 200px">
+    <select data-change="bo-tache" data-id="${esc(t.id)}" data-k="creneau" aria-label="Créneau" style="flex:1 1 110px"><option value="matin"${t.creneau !== 'apresmidi' ? ' selected' : ''}>Matin</option><option value="apresmidi"${t.creneau === 'apresmidi' ? ' selected' : ''}>Après-midi</option></select>
+    <input type="number" min="1" value="${esc(t.ordre ?? '')}" data-change="bo-tache" data-id="${esc(t.id)}" data-k="ordre" data-num aria-label="Ordre" style="width:70px">
+    <button class="btn small ghost" data-act="bo-tache-suppr" data-id="${esc(t.id)}" aria-label="Supprimer ${esc(t.nom)}">✕</button></div>`;
+  const exceptions = store.list('boCalendrier').sort((x, y) => x.id.localeCompare(y.id));
+  return `<section class="card span-2" id="back-office-fusion"><header><h2>Back office</h2></header>
+    <div class="fields">
+      <label class="field f-2"><span>Personnes par jour</span><select data-change="bo-reglage" data-k="parJour" data-num><option value="1"${+b.parJour !== 2 ? ' selected' : ''}>1</option><option value="2"${+b.parJour === 2 ? ' selected' : ''}>2</option></select></label>
+      <label class="field f-2"><span>Seuil d’effectif (jours à risque)</span><input type="number" min="1" value="${esc(b.seuil || '')}" data-change="bo-reglage" data-k="seuil" data-num></label>
+      <label class="field f-2"><span>Début de la rotation</span><input type="date" value="${esc(b.debut)}" data-change="bo-reglage" data-k="debut"></label>
+      <label class="field f-3"><span>Rotation des bureaux</span><select data-change="bo-reglage" data-k="bureauxRythme"><option value="semaine"${b.bureauxRythme !== 'jour' ? ' selected' : ''}>Chaque semaine</option><option value="jour"${b.bureauxRythme === 'jour' ? ' selected' : ''}>Chaque jour</option></select></label>
+    </div>
+    <div class="stack" style="margin-top:8px"><span class="tiny muted">Règles souples (respectées quand c’est possible)</span>
+      ${regle('pasDeSuite', 'Pas deux tours de suite')}${regle('lundiLundi', 'Pas deux lundis de suite')}${regle('vendrediLundi', 'Pas le lundi après un vendredi')}</div>
+    <h3 style="margin:14px 0 6px">Programme du jour</h3>
+    ${tachesBO().map(tache).join('') || '<p class="small muted">Aucune tâche.</p>'}
+    <button class="btn small" data-act="bo-tache-ajout">+ Tâche</button>
+    <h3 style="margin:14px 0 6px">Exceptions de calendrier</h3>
+    <ul class="stack bo-exceptions" style="list-style:none;padding:0;margin:0">${exceptions.map(x => `<li class="row"><b>${esc(fmtJour(x.id))} ${x.id.slice(0, 4)}</b>
+      <span class="pill ${x.etat === 'ferme' ? 'danger' : 'ok'}">${x.etat === 'ferme' ? 'Fermé' : 'Ouvert'}</span><span class="small">${esc(x.motif || '')}</span><span class="spacer"></span>
+      <button class="btn small ghost" data-act="bo-cal-retirer" data-date="${esc(x.id)}">Retirer</button></li>`).join('') || '<li class="small muted">Aucune. Fermez ou ouvrez un jour depuis Back office › Planning (touchez le jour).</li>'}</ul>
   </section>`;
 }
