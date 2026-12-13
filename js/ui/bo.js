@@ -16,7 +16,7 @@ export function entreeBO() {
     boAffectations: Object.fromEntries(store.list('boAffectations').map(({ id, ...v }) => [id, v])),
     boOrdres: Object.fromEntries(store.list('boOrdres').map(({ id, ...v }) => [id, v])),
     boCalendrier: Object.fromEntries(store.list('boCalendrier').map(({ id, ...v }) => [id, v])),
-    reglagesBO: reglagesBO(), moi: moi(),
+    reglagesBO: reglagesBO(), moi: moi(), coupure: reglagesBO().coupure ?? '',
   });
   return entree;
 }

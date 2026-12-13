@@ -121,3 +121,18 @@ test('entreeRotation : seul un congé validé retire du tour, pas un congé dema
   const p = calculerRotation({ from: '2026-10-05', to: '2026-10-06', ...e });
   assert.deepEqual(dutyIds(p['2026-10-05']), ['a']);
 });
+
+test('entreeRotation : avant la coupure, seules les absences du back office comptent ; après, les doublons ne comptent plus', () => {
+  const collabs = [{ id: 'a', prenom: 'Ana', actif: true, bo: { rotation: true, ordre: 1 } }];
+  const absences = [
+    { id: 'am1', collab: 'a', du: '2026-10-05', au: '2026-10-05', type: 'formation', statut: 'validee' },
+    { id: 'am2', collab: 'a', du: '2026-12-21', au: '2026-12-21', type: 'conges', statut: 'validee' },
+    { id: 'bo-x', collab: 'a', du: '2026-10-06', au: '2026-10-06', type: 'conges', statut: 'validee', origine: 'bo-migration' },
+    { id: 'bo-y', collab: 'a', du: '2026-12-22', au: '2026-12-22', type: 'conges', statut: 'validee', origine: 'bo-migration', doublon: 'am3' },
+  ];
+  const e = entreeRotation({ collabs, absences, reglagesBO: {}, coupure: '2026-12-14' });
+  assert.equal(e.absenceDe('a', '2026-10-05', 'matin'), null);
+  assert.notEqual(e.absenceDe('a', '2026-10-06', 'matin'), null);
+  assert.notEqual(e.absenceDe('a', '2026-12-21', 'matin'), null);
+  assert.equal(e.absenceDe('a', '2026-12-22', 'matin'), null);
+});

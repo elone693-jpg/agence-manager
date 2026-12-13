@@ -135,15 +135,18 @@ export function calculerRotation({ from, to, equipe, absenceDe, ferie, affectati
  * Arguments du moteur (sans from/to) à partir des données d'AgenceManager.
  * Équipe : fiches ayant une section « bo », sauf le manager, dans l'ordre bo.ordre puis prénom.
  * Absences : types qui comptent comme absence (télétravail exclu), validées seulement (ni demandées ni refusées).
+ * coupure (date de la reprise) : avant, seules les absences venues du back office comptent (le passé reste celui de
+ * l'ancien outil) ; à partir d'elle, les absences du back office masquées comme doublons ne comptent plus.
  */
-export function entreeRotation({ collabs = [], absences = [], boAffectations = {}, boOrdres = {}, boCalendrier = {}, reglagesBO = {}, moi = null }) {
+export function entreeRotation({ collabs = [], absences = [], boAffectations = {}, boOrdres = {}, boCalendrier = {}, reglagesBO = {}, moi = null, coupure = '' }) {
   const equipe = collabs.filter(c => c.bo && c.id !== moi)
     .sort((a, b) => (a.bo.ordre ?? 99) - (b.bo.ordre ?? 99) || String(a.prenom ?? '').localeCompare(String(b.prenom ?? '')))
     .map(c => ({ id: c.id, actif: c.actif !== false && c.bo.rotation !== false, debut: c.bo.debut ?? '', fin: c.bo.fin ?? '',
       ordre: c.bo.ordre, eviter: c.bo.eviter ?? [], doublure: c.bo.doublure }));
   const parCollab = {};
   for (const a of absences) (parCollab[a.collab] ??= []).push(a);
-  const absenceDe = (id, d, creneau) => absencesLe(parCollab[id] ?? [], d, { inclureDemandees: false })
+  const compte = (a, d) => (coupure && d < coupure ? a.origine === 'bo-migration' : !a.doublon);
+  const absenceDe = (id, d, creneau) => absencesLe((parCollab[id] ?? []).filter(a => compte(a, d)), d, { inclureDemandees: false })
     .find(a => a.absent && (a.portion === 'journee' || a.portion === creneau)) ?? null;
   const exceptions = boCalendrier, avecFeries = reglagesBO.feries !== false;
   return { equipe, absenceDe, ferie: d => ferieBO(d, { feries: avecFeries, exceptions }), affectations: boAffectations, ordres: boOrdres, reglages: reglagesBO };
