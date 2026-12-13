@@ -28,7 +28,7 @@ La même page est publiée comme artefact Claude (« AgenceManager », privé), 
 - L’app tient une copie des données dans `~/Library/Application Support/AgenceManager/donnees.json` (sans la clé de synchro) et enregistre les exports dans Téléchargements.
 - Ses données sont celles de la fenêtre de l’app : on les reprend du site ou de l’iPhone par le jumelage.
 - Sur le site, ce module ne fait rien.
-- Pour republier l’artefact après une modification : republier les fichiers `index.html`, `manifest.webmanifest`, `css/`, `js/` et `icons/` (pas `sw.js`). Capacités déclarées : `desktop`, `dictation`.
+- Pour republier l’artefact après une modification : republier les fichiers `index.html`, `manifest.webmanifest`, `css/`, `js/` et `icons/` (pas `sw.js`). Capacités déclarées : `desktop`, `dictation`, `sample` (consignes de planification lues par Claude, `js/ui/ia.js`).
 
 ## Analyse des dictées
 

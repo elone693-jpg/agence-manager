@@ -7,6 +7,8 @@ import { propositions, replanifications, moisParDefaut, collabsAPlanifier, depen
 import { ACTIVITES } from '../../core/planificateur.js';
 import { fmtJour, fmtHeure, fmtMois, toMin, toHHMM, addDays, mondayOf, isoWeek, fmtCourt, dow, nomJour } from '../../core/dates.js';
 import { vide, majuscule } from './commun.js';
+import { ia } from '../ia.js';
+import { decrireRegle } from '../../core/consignes.js';
 
 export const titre = () => 'Planifier';
 
@@ -112,6 +114,7 @@ export function render() {
       <label class="check" ${boRelie() ? '' : 'title="Reliez d’abord l’outil back office dans Réglages"'}><input type="checkbox" data-change="planif-opt" data-o="eviterBO" ${p.eviterBO ? 'checked' : ''} ${boRelie() ? '' : 'disabled'}> Éviter les jours de back office</label>
     </div>
     ${vosAbsences()}
+    ${blocConsignes(p)}
     <p class="small muted" style="margin:10px 0 0">${boRelie()
       ? `Présences prises en compte : absences d’AgenceManager et du back office, jours de back office de chacun, votre agenda (tâches et rendez-vous de l’iPhone). ${esc(bo.message || '')}`
       : 'Présences prises en compte : absences saisies dans AgenceManager et votre agenda. <a href="#/reglages">Reliez l’outil back office</a> pour ajouter ses absences et les jours de back office.'}</p>
@@ -127,6 +130,25 @@ export function render() {
     </details>
     <p class="tiny faint" style="margin:10px 0 0">Ordre de préférence : début de mois sans back office, puis reste du mois, puis jours de back office en dernier recours ; jamais pendant une absence ni sur un de vos rendez-vous. Les entretiens mensuels commencent tous à l’heure indiquée${p.heureEM ? ` (${esc(fmtHeure(p.heureEM))})` : ''} : un seul par jour, et un jour où cette heure est prise est sauté. Si une absence tombe ensuite sur un moment prévu, il est proposé à la date libre la plus proche, avant ou après, dans le même mois, ou à défaut en début de mois suivant (il compte alors toujours pour son mois d’origine). En cas de long arrêt maladie ou maternité (${esc(String(p.seuilLongArret ?? 15))} jours ou plus, prolongations comprises ; les congés payés ne comptent pas), il n’est pas reporté : l’outil propose de l’abandonner. La double écoute et l’entretien d’une même personne sont placés des jours différents quand c’est possible.</p>
   </section>`;
+}
+
+// ---------- Consignes (Claude) ----------
+function blocConsignes(p) {
+  const u = etatUi();
+  const regles = p.regles ?? [];
+  const nom = id => nomCollab(id, true);
+  const dispo = ia.etat === 'pret';
+  const texte = u.consignesBrouillon ?? p.consignesTexte ?? '';
+  return `<div class="consignes" style="margin-top:14px">
+    <label class="field"><span>Consignes en français ${dispo ? '' : '<span class="tiny faint">· à écrire depuis l’app Mac</span>'}</span>
+      <textarea rows="2" data-input="consignes-ia" placeholder="Ex. : pas de double écoute le vendredi ; Léa plutôt en fin de semaine ; rien la semaine du 21 ; entretiens avant 17 h" ${dispo ? '' : 'disabled'}>${esc(texte)}</textarea></label>
+    <div class="row" style="margin-top:8px;gap:8px">
+      <button class="btn small primary" data-act="planif-ia" ${dispo && !u.iaEnCours ? '' : 'disabled'} title="${dispo ? 'Claude traduit vos consignes en règles ; le planificateur les applique' : ia.etat === 'attente' ? 'Connexion à Claude…' : 'Disponible dans l’app Mac AgenceManager'}">${u.iaEnCours ? 'Claude lit vos consignes…' : 'Appliquer avec Claude'}</button>
+      ${regles.length ? '<button class="btn small ghost" data-act="planif-regles-effacer">Retirer toutes les consignes</button>' : ''}
+    </div>
+    ${regles.length ? `<div class="chips" style="margin-top:8px">${regles.map((r, i) => `<span class="chip">${esc(decrireRegle(r, nom))}<button class="btn icon ghost small" data-act="planif-regle-retirer" data-i="${i}" aria-label="Retirer cette consigne" title="Retirer">✕</button></span>`).join('')}</div>` : ''}
+    ${u.iaRejets?.length ? `<div class="chips" style="margin-top:6px">${u.iaRejets.map(t => `<span class="pill warn">${esc(t)}</span>`).join('')}</div>` : ''}
+  </div>`;
 }
 
 // ---------- Vue semaine ----------

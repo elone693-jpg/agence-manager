@@ -2,7 +2,7 @@
 // selon la présence des collaborateurs : de préférence en début de mois, jamais pendant une absence,
 // en évitant si possible les jours où le collaborateur est de back office, et sans chevaucher l'agenda du manager.
 
-import { addDays, toMin, toHHMM, fmtCourt, fmtMois } from './dates.js';
+import { addDays, toMin, toHHMM, fmtCourt, fmtMois, dow } from './dates.js';
 
 export const ACTIVITES = {
   de: { id: 'de', titre: 'Double écoute', cat: 'coaching', oblig: 'coaching', duree: 60 },
@@ -18,6 +18,8 @@ export function joursOuvresDuMois(mois, estOuvre) {
 }
 
 const chevauche = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
+// Une consigne vise-t-elle ce jour ? (jours de la semaine 0 = lundi, et/ou période du … au …)
+const jourVise = (r, d) => (!r.joursSemaine?.length || r.joursSemaine.includes(dow(d))) && (!r.du || d >= r.du) && (!r.au || d <= r.au);
 // Une portion d'absence ou de service touche-t-elle le créneau [s, e) ?
 const touche = (portion, s, e) => portion === 'journee' || (portion === 'matin' && s < MIDI) || (portion === 'apresmidi' && e > MIDI);
 
@@ -38,6 +40,8 @@ const plage = dates => (dates.length === 1 ? fmtCourt(dates[0]) : `${fmtCourt(da
  *   heures: { em: '14:30' } : heure de début imposée pour une activité (seul créneau essayé),
  *   pres: 'AAAA-MM-JJ' : replanification, on prend le jour libre le plus proche de cette date (avant ou après),
  *   heurePreferee: 'HH:MM' : heure essayée en premier (celle du moment déplacé),
+ *   regles: consignes du manager (voir core/consignes.js) : interdire / preferer / horaire / exclure,
+ *     chacune pour un collaborateur et/ou une activité (absents = tous) ; toujours respectées, jamais contournées.
  * }
  * → [{ collab, activite, statut: 'propose' | 'deja' | 'impossible', date, debut, fin, dansFenetre, notes }]
  */
@@ -58,8 +62,11 @@ export function proposerMois(o) {
   const libres = c => possibles.filter(d => fenetre.has(d) && opt.absence(c.id, d) !== 'journee' && !(opt.eviterBO && opt.service(c.id, d) === 'journee')).length;
   const ordre = [...opt.collabs].sort((a, b) => libres(a) - libres(b) || String(a.prenom).localeCompare(String(b.prenom), 'fr'));
 
+  const regles = opt.regles ?? [];
+  const exclus = new Set(regles.filter(r => r.type === 'exclure').map(r => r.collab));
   const res = [];
   for (const c of ordre) {
+    if (exclus.has(c.id)) continue;
     const joursDuCollab = new Set(opt.joursPris?.(c.id) ?? []);
     for (const actId of opt.activites) {
       const ex = opt.existant(c.id, actId);
@@ -88,6 +95,13 @@ export function proposerMois(o) {
       : opt.eviterBO
         ? [[true, false], [false, false], [true, true], [false, true]]
         : [[true, null], [false, null]];
+    // Consignes qui visent ce collaborateur et cette activité.
+    const R = regles.filter(r => (!r.collab || r.collab === c.id) && (!r.activite || r.activite === actId));
+    const interdit = d => R.some(r => r.type === 'interdire' && jourVise(r, d));
+    const prefere = d => R.some(r => r.type === 'preferer' && jourVise(r, d));
+    const horaires = R.filter(r => r.type === 'horaire');
+    const jours = opt.pres || !R.some(r => r.type === 'preferer') ? ordreJours
+      : [...ordreJours].sort((a, b) => Number(prefere(b)) - Number(prefere(a)));
     const imposee = opt.heures?.[actId];
     const creneaux = [];
     if (imposee) creneaux.push(toMin(imposee));
@@ -95,10 +109,12 @@ export function proposerMois(o) {
       if (opt.heurePreferee) creneaux.push(toMin(opt.heurePreferee));
       for (let s = toMin(opt.heureDebut); s + d0 <= toMin(opt.heureFin); s += 30) if (!creneaux.includes(s)) creneaux.push(s);
     }
+    const creneauxOk = creneaux.filter(s => horaires.every(r => (!r.apres || s >= toMin(r.apres)) && (!r.avant || s + d0 <= toMin(r.avant))));
     const absents = [], enBO = [], managerAbsent = [];
     for (const [enFenetre, avecBO] of paliers) {
-      for (const d of ordreJours) {
+      for (const d of jours) {
         if (enFenetre !== null && fenetre.has(d) !== enFenetre) continue;
+        if (interdit(d)) continue;
         if (autreJourQueLautreActivite && joursDuCollab.has(d)) continue;
         const absM = opt.absenceManager(d);
         if (absM === 'journee') { if (enFenetre) managerAbsent.push(d); continue; }
@@ -109,7 +125,7 @@ export function proposerMois(o) {
         if (avecBO === true && !bo) continue;
         if ((opt.moments(d) + (parJour.get(d) ?? 0)) >= opt.maxParJour) continue;
         const pris = [...opt.occupe(d), ...(ajoutes.get(d) ?? [])];
-        for (const s of creneaux) {
+        for (const s of creneauxOk) {
           const e = s + d0;
           if (chevauche(s, e, toMin(opt.pauseDebut), toMin(opt.pauseFin))) continue;
           if (abs && touche(abs, s, e)) continue;
