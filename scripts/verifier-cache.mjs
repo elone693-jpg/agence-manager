@@ -1,7 +1,8 @@
 // Vérifie le cache hors ligne (sw.js) avant une mise en ligne :
 //  1. chaque fichier de l'app est dans la liste FICHIERS (sinon il manque hors ligne) ;
 //  2. si un fichier de l'app a changé depuis BASE, VERSION a changé aussi (sinon les appareils
-//     gardent l'ancienne version : c'est arrivé avec le type « Maternité »).
+//     gardent l'ancienne version : c'est arrivé avec le type « Maternité ») ;
+//  3. la version affichée par l'app (js/app.js) est celle du cache (restée à 1.7.1 pendant huit versions).
 // Usage : node scripts/verifier-cache.mjs [BASE]   (BASE = commit de comparaison, facultatif)
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -22,6 +23,9 @@ const app = [...lister('js'), ...lister('css'), ...lister('icons'), 'index.html'
   .filter(f => !f.endsWith('.md'));
 for (const f of app) if (!fichiers.has(f)) erreurs.push(`${f} n’est pas dans la liste FICHIERS de sw.js`);
 for (const f of fichiers) if (f !== './' && !app.includes(f)) erreurs.push(`${f} est dans FICHIERS mais n’existe pas`);
+
+const affichee = version(readFileSync(join(racine, 'js/app.js'), 'utf8'));
+if (`am-${affichee}` !== version(sw)) erreurs.push(`Version affichée par l’app (js/app.js : ${affichee}) différente de celle du cache (sw.js : ${version(sw)})`);
 
 const base = process.argv[2];
 if (base && !/^0+$/.test(base)) {
