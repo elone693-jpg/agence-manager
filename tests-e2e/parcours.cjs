@@ -9,7 +9,7 @@ const path = require('node:path');
 
 const PORT = 8700 + Math.floor(Math.random() * 200);
 const URL = `http://localhost:${PORT}/`;
-const ECRANS = ['aujourdhui', 'planning', 'taches', 'equipe', 'obligations', 'planifier', 'avalider', 'reglages'];
+const ECRANS = ['aujourdhui', 'planning', 'taches', 'equipe', 'backoffice', 'obligations', 'planifier', 'avalider', 'reglages'];
 const echecs = [];
 let nb = 0;
 
@@ -64,6 +64,12 @@ async function deplacerParBouton(page, selecteur) {
   const navigateur = await chromium.launch();
   try {
     // ---------- Mac ----------
+    await etape('Mac : onglet Back office absent sans migration', async () => {
+      const ctx = await navigateur.newContext({ viewport: { width: 1400, height: 900 } }), page = await ctx.newPage();
+      await page.goto(`${URL}#/aujourdhui`); await page.waitForSelector('#nav a');
+      verifier(await page.locator('#nav a[href="#/backoffice"]').count() === 0, 'onglet présent');
+      await ctx.close();
+    });
     const mac = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
     for (const e of ECRANS) {
       await etape(`Mac : écran ${e} affiché sans erreur`, async () => {
@@ -174,6 +180,49 @@ async function deplacerParBouton(page, selecteur) {
       verifier(await date() === arrivee, `date ${await date()} au lieu de ${arrivee}`);
       await mac.locator('.toast button').last().click(); await mac.waitForTimeout(300);
       verifier(await date() === depart, 'Annuler n’a pas remis la date');
+    });
+    // ---------- Back office (données d'exemple « reprises ») ----------
+    const boSemaineSuivante = async page => { await aller(page, 'backoffice'); await page.click('[data-act="bo-sousvue"][data-v="planning"]'); await page.waitForTimeout(150); await page.click('[data-act="bo-semaine"][data-delta="7"]'); await page.waitForTimeout(250); };
+    const boJourOuvre = page => page.locator('.bo-grille .sem-jour:not(.bo-ferie)').first();
+    await etape('Mac : Back office, semaine en 5 colonnes avec une personne par jour', async () => {
+      await boSemaineSuivante(mac);
+      verifier(await mac.locator('.bo-grille .sem-jour').count() === 5, 'il faut 5 colonnes');
+      const jours = mac.locator('.bo-grille .sem-jour:not(.bo-ferie)');
+      for (let i = 0; i < await jours.count(); i++) verifier((await jours.nth(i).locator('.bo-qui').innerText()).trim().length > 0, `jour ${i} sans personne`);
+    });
+    await etape('Mac : échange sur un jour, aperçu puis Revenir à l’automatique', async () => {
+      await boSemaineSuivante(mac);
+      const j = boJourOuvre(mac), date = await j.getAttribute('data-date');
+      await j.locator('[data-act="bo-jour"]').click(); await mac.waitForTimeout(200);
+      await mac.locator('#f-bo-jour input[name="qui"]:not(:checked):not(:disabled)').first().check(); await mac.waitForTimeout(150);
+      verifier(await mac.locator('#bo-conseq li').count() >= 2, 'aperçu des conséquences vide');
+      await mac.click('[type="submit"][form="f-bo-jour"]'); await mac.waitForTimeout(300);
+      verifier(await mac.locator(`.sem-jour[data-date="${date}"] .bo-manuel`).count() === 1, 'pas de pastille manuel');
+      await mac.locator(`.sem-jour[data-date="${date}"] [data-act="bo-jour"]`).click(); await mac.waitForTimeout(200);
+      await mac.click('[data-bo-reset]'); await mac.waitForTimeout(300);
+      verifier(await mac.locator(`.sem-jour[data-date="${date}"] .bo-manuel`).count() === 0, 'pastille manuel restée');
+    });
+    await etape('Mac : fermer puis rouvrir un jour à venir', async () => {
+      await boSemaineSuivante(mac);
+      const date = await mac.locator('.bo-grille .sem-jour:not(.bo-ferie)').nth(3).getAttribute('data-date');
+      await mac.locator(`.sem-jour[data-date="${date}"] [data-act="bo-jour"]`).click(); await mac.waitForTimeout(200);
+      await mac.click('#f-bo-jour .bo-cal summary');
+      verifier((await mac.locator('#f-bo-jour input[name="motif"]').inputValue()) === 'Décision de la direction', 'motif non prérempli');
+      verifier(await mac.locator('#bo-conseq-cal li').count() >= 1, 'aperçu de la fermeture vide');
+      await mac.click('[data-bo-fermer]'); await mac.waitForTimeout(300);
+      verifier((await mac.locator(`.sem-jour[data-date="${date}"]`).innerText()).includes('Décision de la direction'), 'motif non affiché');
+      await mac.locator(`.sem-jour[data-date="${date}"] [data-act="bo-jour"]`).click(); await mac.waitForTimeout(200);
+      await mac.click('[data-bo-retablir]'); await mac.waitForTimeout(300);
+      verifier(!(await mac.locator(`.sem-jour[data-date="${date}"]`).innerText()).includes('Décision de la direction'), 'jour toujours fermé');
+    });
+    await etape('Mac : ordre de passage, une flèche puis Annuler', async () => {
+      await boSemaineSuivante(mac);
+      const avant = await mac.locator('.bo-ordre li').allInnerTexts();
+      verifier(avant.length >= 2, 'ordre de passage vide');
+      await mac.click('[data-act="bo-ordre-descendre"][data-i="0"]'); await mac.waitForTimeout(250);
+      verifier(await mac.locator('[data-act="bo-ordre-appliquer"]').count() === 1, 'pas de bouton Appliquer');
+      await mac.click('[data-act="bo-ordre-annuler"]'); await mac.waitForTimeout(250);
+      verifier(await mac.locator('[data-act="bo-ordre-appliquer"]').count() === 0, 'brouillon resté');
     });
     await etape('Mac : aucune erreur JavaScript sur tout le parcours', async () => verifier(!mac.erreurs.length, mac.erreurs.join(' | ')));
 

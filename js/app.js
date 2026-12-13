@@ -12,6 +12,10 @@ import * as vObligations from './ui/views/obligations.js';
 import * as vAValider from './ui/views/avalider.js';
 import * as vReglages from './ui/views/reglages.js';
 import * as vPlanifier from './ui/views/planifier.js';
+import * as vBackoffice from './ui/views/backoffice.js';
+import { boActif } from './ui/bo.js';
+import { ouvrirJourBO } from './ui/formsBO.js';
+import { imprimerMois } from './ui/impressionBO.js';
 import { analyser } from './core/voix.js';
 import { creneauLibre } from './core/agenda.js';
 import { proposerCorrespondances } from './core/backoffice.js';
@@ -37,13 +41,14 @@ const VUES = {
   planning: { mod: vPlanning, nom: 'Planning', icone: ICONES.planning },
   taches: { mod: vTaches, nom: 'Tâches', icone: ICONES.taches },
   equipe: { mod: vEquipe, nom: 'Équipe', icone: ICONES.equipe },
+  backoffice: { mod: vBackoffice, nom: 'Back office', icone: ICONES.backoffice },
   planifier: { mod: vPlanifier, nom: 'Planifier', icone: ICONES.calendrier },
   obligations: { mod: vObligations, nom: 'Obligations', icone: ICONES.obligations },
   avalider: { mod: vAValider, nom: 'À valider', icone: ICONES.avalider },
   reglages: { mod: vReglages, nom: 'Réglages', icone: ICONES.reglages },
 };
 // Onglets en pastilles dans le bandeau : les cinq vues principales, puis les outils (Réglages : roue dentée en haut).
-const ONGLETS = ['aujourdhui', 'planning', 'taches', 'equipe', 'obligations', '|', 'planifier', 'avalider'];
+const ONGLETS = ['aujourdhui', 'planning', 'taches', 'equipe', 'backoffice', 'obligations', '|', 'planifier', 'avalider'];
 
 // ---------- Thème ----------
 function appliquerTheme() {
@@ -67,7 +72,7 @@ function rendreNav() {
   pastille(inbox);
   $('#bureau-installer').hidden = bureau.installation !== 'available';
   const nav = $('#nav');
-  nav.innerHTML = ONGLETS.map(id => {
+  nav.innerHTML = ONGLETS.filter(id => id !== 'backoffice' || boActif()).map(id => {
     if (id === '|') return '<span class="sep" aria-hidden="true"></span>';
     const courant = ui.vue === id;
     const b = id === 'avalider' && inbox ? ` <span class="badge" aria-label="${inbox} à valider">${inbox}</span>` : '';
@@ -254,6 +259,22 @@ const ACTIONS = {
     toast('Consignes retirées', { action: 'Annuler', onAction: () => store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles: avant.regles, consignesTexte: avant.consignesTexte } }) });
   },
   'bo-suggestions': () => appliquerSuggestionsBO(),
+  'bo-sousvue': el => { vBackoffice.choisirSousVue(el.dataset.v); rendre(); },
+  'bo-semaine': el => { vBackoffice.changerSemaine(Number(el.dataset.delta)); rendre(); },
+  'bo-aller': el => { vBackoffice.allerA(el.dataset.date); rendre(); },
+  'bo-jour': el => ouvrirJourBO(el.dataset.date),
+  'bo-ordre-monter': el => { vBackoffice.deplacerOrdre(Number(el.dataset.i), -1); rendre(); },
+  'bo-ordre-descendre': el => { vBackoffice.deplacerOrdre(Number(el.dataset.i), 1); rendre(); },
+  'bo-ordre-annuler': () => { ui.boOrdre = null; rendre(); },
+  'bo-ordre-appliquer': () => {
+    const o = ui.boOrdre;
+    if (!o) return;
+    const depuis = o.applyFrom < today() ? today() : o.applyFrom;
+    store.put('boOrdres', { id: depuis, depuis, ordre: o.ids });
+    ui.boOrdre = null;
+    toast(`Nouvel ordre de passage appliqué à partir du ${fmtJour(depuis)}.`);
+  },
+  'bo-imprimer-mois': el => imprimerMois(el.dataset.mois),
   'jumeler-afficher': () => afficherCodeJumelage(),
   'jumeler-scanner': () => scannerJumelage(),
   capture: () => ouvrirCapture(),
@@ -313,6 +334,7 @@ document.addEventListener('change', async e => {
     if (el.value) corr[el.dataset.bo] = el.value; else delete corr[el.dataset.bo];
     store.put('reglages', { ...r, id: 'general', backoffice: { ...b, correspondance: corr } });
   }
+  if (k === 'bo-ordre-depuis' && ui.boOrdre) { ui.boOrdre = { ...ui.boOrdre, applyFrom: el.value || ui.boOrdre.from }; rendre(); }
   if (k === 'territoire') store.put('reglages', { ...r, id: 'general', territoire: el.value, usagesFeries: [] });
   if (k === 'usage-ferie') {
     const u = new Set(r.usagesFeries ?? []);
