@@ -2,7 +2,7 @@ import { esc } from '../dom.js';
 import { store, categories, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
 import { proposerCorrespondances } from '../../core/backoffice.js';
 import { boActif, tachesBO } from '../bo.js';
-import { repriseAnnulable } from '../../core/migrationBO.js';
+import { repriseAnnulable, ancienOutilModifie } from '../../core/migrationBO.js';
 import { htmlBoutonsJumelage } from '../jumelage.js';
 import { bureau } from '../bureau.js';
 import { TERRITOIRES, USAGES, territoireDuFuseau, feries, fmtJour } from '../../core/dates.js';
@@ -266,7 +266,10 @@ function sectionBOFusion() {
   const b = reglagesBO();
   const an = b.migration ? repriseAnnulable(store) : null;
   const reprise = b.migration ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><span class="pill ok">Reprise faite le ${esc(new Date(b.migreLe).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</span>
-      ${an.ok ? '<button class="btn small" data-act="bo-reprise-annuler">Annuler la reprise</button>' : `<span class="tiny muted">${esc(an.raison)}</span>`}</div>` : '';
+      ${an.ok ? '<button class="btn small" data-act="bo-reprise-annuler">Annuler la reprise</button>' : `<span class="tiny muted">${esc(an.raison)}</span>`}</div>
+      ${ancienOutilModifie(b, bo.cache?.sha) ? '<div class="alert warn bo-ancien-modifie" style="margin-bottom:10px">L’ancien outil back office a changé depuis la reprise : ces changements ne sont pas lus par AgenceManager. Saisissez-les ici.</div>' : ''}`
+    // Données d'exemple chargées (migreLe: 'exemple') : la vraie reprise reste possible.
+    : `<div class="row" style="margin-bottom:10px"><button class="btn small" data-act="bo-reprise" ${bo.cache?.payload ? '' : 'disabled'}>Reprendre les données du back office</button></div>`;
   const regle = (k, lib) => `<label class="check"><input type="checkbox" data-change="bo-reglage" data-k="${k}" ${b[k] !== false ? 'checked' : ''}> ${lib}</label>`;
   const tache = t => `<div class="row bo-tache-reglage" style="flex-wrap:wrap;gap:6px;margin-bottom:6px">
     <input type="text" value="${esc(t.nom)}" data-change="bo-tache" data-id="${esc(t.id)}" data-k="nom" aria-label="Nom de la tâche" style="flex:2 1 160px">

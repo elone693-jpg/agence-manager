@@ -103,6 +103,12 @@ export function comparer(ancien, nouveau, { vers, aujourdhui }) {
 const COLLECTIONS_BO = ['boTaches', 'boAffectations', 'boOrdres', 'boJournal', 'boCalendrier'];
 const MARQUES = ['migreLe', 'coupure', 'source', 'migration'];
 const backoffice = store => store.reglages().backoffice ?? {};
+const meme = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+// Une vraie reprise a eu lieu (les données d'exemple posent migreLe: 'exemple' sans migration).
+export const repriseFaite = b => !!b?.migration;
+// L'ancien outil a changé depuis la reprise : ses nouvelles saisies ne sont plus lues par AgenceManager.
+export const ancienOutilModifie = (b, sha) => !!(b?.migration && b.source?.sha && sha && sha !== b.source.sha);
 // put plutôt que patch : écrit aussi quand les réglages n'ont encore jamais été enregistrés.
 const ecrireBackoffice = (store, b) => store.put('reglages', { ...store.reglages(), id: 'general', backoffice: b });
 
@@ -112,7 +118,7 @@ const ecrireBackoffice = (store, b) => store.put('reglages', { ...store.reglages
  */
 export function ecrireReprise(store, plan, { quand, coupure, source = null }) {
   const b = backoffice(store);
-  if (b.migreLe) throw new Error('Reprise déjà faite');
+  if (repriseFaite(b)) throw new Error('Reprise déjà faite');
   const fiches = plan.collabs.filter(c => store.get('equipe', c.id)).map(c => c.id);
   let t = 0;
   const ecrire = (col, obj) => { const id = store.put(col, obj); t = Math.max(t, store.data[col][id]._t); };
@@ -124,10 +130,13 @@ export function ecrireReprise(store, plan, { quand, coupure, source = null }) {
     for (const a of plan.absences) ecrire('absences', { ...a, origine: ORIGINE });
     const parCle = { boTaches: plan.boTaches, boAffectations: plan.boAffectations, boOrdres: plan.boOrdres, boJournal: plan.boJournal };
     for (const [col, v] of Object.entries(parCle)) for (const [id, x] of Object.entries(v ?? {})) ecrire(col, { ...x, id, origine: ORIGINE });
-    const cles = Object.keys(plan.reglagesBO ?? {});
+    // Les marques d'avant (migreLe: 'exemple' des données d'exemple) sont remises à l'annulation.
+    const cles = [...Object.keys(plan.reglagesBO ?? {}), 'migreLe', 'coupure', 'source'];
     const avant = Object.fromEntries(cles.filter(k => k in b).map(k => [k, b[k]]));
     const absents = cles.filter(k => !(k in b));
-    ecrireBackoffice(store, { ...b, ...plan.reglagesBO, migreLe: quand, coupure, source, migration: { t, fiches, avant, absents } });
+    // Ce qui a été écrit dans les fiches existantes et les réglages : une modification ensuite bloque l'annulation.
+    const ecrits = { bo: Object.fromEntries(fiches.map(id => [id, store.get('equipe', id).bo])), reglages: plan.reglagesBO ?? {} };
+    ecrireBackoffice(store, { ...b, ...plan.reglagesBO, migreLe: quand, coupure, source, migration: { t, fiches, avant, absents, ecrits } });
   });
 }
 
@@ -139,7 +148,10 @@ export function repriseAnnulable(store) {
   if (!m) return { ok: false, raison: 'Aucune reprise à annuler.' };
   const modifie = [...COLLECTIONS_BO.map(c => [c, () => true]), ['equipe', vientDeReprise], ['absences', vientDeReprise]]
     .some(([col, garde]) => Object.entries(store.data[col] ?? {}).some(([id, v]) => v._t > m.t && garde(id, v)));
-  return modifie
+  const b = backoffice(store), e = m.ecrits ?? { bo: {}, reglages: {} };
+  const ficheModifiee = Object.entries(e.bo).some(([id, bo]) => !meme(store.get('equipe', id)?.bo, bo));
+  const reglageModifie = Object.entries(e.reglages).some(([k, v]) => !meme(b[k], v));
+  return modifie || ficheModifiee || reglageModifie
     ? { ok: false, raison: 'Des données du back office ont été modifiées depuis la reprise : l’annulation les perdrait.' }
     : { ok: true };
 }

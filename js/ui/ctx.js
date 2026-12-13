@@ -256,7 +256,7 @@ let memoAbsBO = { cle: '', val: [] };
 export function absencesBO() {
   const r = reglagesBO();
   // Après la reprise, ces absences sont dans le store : les relire ici les compterait deux fois.
-  if (!r.actif || !bo.cache?.payload || r.migreLe) return [];
+  if (!r.actif || !bo.cache?.payload || r.migration) return []; // migration : vraie reprise (pas les données d'exemple)
   const cle = `${bo.cache.lu}|${JSON.stringify(r.correspondance)}|${today()}`;
   if (memoAbsBO.cle !== cle) memoAbsBO = { cle, val: absencesPourAM(joursAbsenceBO(bo.cache.payload, addDays(today(), -60), addDays(today(), 200)), r.correspondance) };
   return memoAbsBO.val;
