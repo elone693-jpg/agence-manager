@@ -288,6 +288,25 @@ async function deplacerParBouton(page, selecteur) {
       verifier((await mardi.locator('#view').innerText()).includes('12 janv.'), 'absence importée absente');
     });
     await etape('Mac (mardi) : aucune erreur JavaScript', async () => verifier(!mardi.erreurs.length, mardi.erreurs.join(' | ')));
+    await etape('Mac : Réglages, passer à 2 personnes par jour', async () => {
+      await aller(mac, 'reglages');
+      await mac.selectOption('[data-change="bo-reglage"][data-k="parJour"]', '2'); await mac.waitForTimeout(250);
+      await boSemaineSuivante(mac);
+      const qui = await boJourOuvre(mac).locator('.bo-qui').innerText();
+      verifier(qui.includes(','), `une seule personne : ${qui}`);
+      await aller(mac, 'reglages');
+      await mac.selectOption('[data-change="bo-reglage"][data-k="parJour"]', '1'); await mac.waitForTimeout(250);
+    });
+    await etape('Mac : Réglages, exception de calendrier listée puis retirée', async () => {
+      await boSemaineSuivante(mac);
+      const date = await boJourOuvre(mac).getAttribute('data-date');
+      await mac.locator(`.sem-jour[data-date="${date}"] [data-act="bo-jour"]`).click(); await mac.waitForTimeout(200);
+      await mac.click('#f-bo-jour .bo-cal summary'); await mac.click('[data-bo-fermer]'); await mac.waitForTimeout(300);
+      await aller(mac, 'reglages');
+      verifier(await mac.locator(`.bo-exceptions [data-act="bo-cal-retirer"][data-date="${date}"]`).count() === 1, 'exception non listée');
+      await mac.click(`.bo-exceptions [data-act="bo-cal-retirer"][data-date="${date}"]`); await mac.waitForTimeout(300);
+      verifier(await mac.locator('.bo-exceptions [data-act="bo-cal-retirer"]').count() === 0, 'exception toujours listée');
+    });
     await etape('Mac : aucune erreur JavaScript sur tout le parcours', async () => verifier(!mac.erreurs.length, mac.erreurs.join(' | ')));
 
     // ---------- iPhone ----------
@@ -326,6 +345,19 @@ async function deplacerParBouton(page, selecteur) {
     await etape('iPhone : semaine de Planifier, déplacer une proposition (⇄ puis Déplacer ici)', async () => {
       await semaineAvecMoment(iphone, '.sem-ev.propose[data-k]');
       await deplacerParBouton(iphone, '.sem-ev.propose[data-k]');
+    });
+    await etape('iPhone : Back office en liste par jour, sous-vues sans erreur', async () => {
+      await aller(iphone, 'backoffice');
+      await iphone.click('[data-act="bo-sousvue"][data-v="planning"]'); await iphone.waitForTimeout(200);
+      const jours = iphone.locator('.bo-grille .sem-jour');
+      verifier(await jours.count() === 5, 'il faut 5 jours');
+      const [a, b] = [await jours.nth(0).boundingBox(), await jours.nth(1).boundingBox()];
+      verifier(Math.abs(a.x - b.x) < 2 && b.y > a.y, 'jours côte à côte au lieu d’une liste');
+      for (const v of ['bureaux', 'equite', 'activite', 'planning']) { await iphone.click(`[data-act="bo-sousvue"][data-v="${v}"]`); await iphone.waitForTimeout(200); }
+    });
+    await etape('iPhone : carte Back office du jour visible dans Aujourd’hui', async () => {
+      await aller(iphone, 'aujourdhui');
+      verifier(await iphone.locator('.bo-carte').count() === 1, 'carte absente');
     });
     await etape('iPhone : aucune erreur JavaScript sur tout le parcours', async () => verifier(!iphone.erreurs.length, iphone.erreurs.join(' | ')));
   } finally {
