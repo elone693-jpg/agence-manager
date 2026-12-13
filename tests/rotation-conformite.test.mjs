@@ -9,6 +9,7 @@ import { executerMoteur } from '../js/bo/moteur.js';
 import { convertirBO } from '../js/core/conversionBO.js';
 import { entreeRotation, calculerRotation } from '../js/core/rotation.js';
 import { effectifs, planBureaux } from '../js/core/bureaux.js';
+import { equite } from '../js/core/boStats.js';
 import { addDays, mondayOf } from '../js/core/dates.js';
 
 const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
@@ -155,5 +156,31 @@ test('avec correspondance vers des fiches AgenceManager actives, membres inactif
     const correspondance = Object.fromEntries(ids.filter((_, i) => i % 3 !== 2).map(b => [b, `am-${b}`]));
     const collabsAM = Object.values(correspondance).map(id => ({ id, prenom: `P${id}`, nom: 'X', actif: true }));
     assert.deepEqual(comparer(p, '2026-09-21', '2027-06-30', { correspondance, collabsAM }).slice(0, 3), [], `graine ${g}`);
+  }
+});
+
+// Équité : la formule de l'ancien vEquite appliquée au plan de l'ancien moteur, contre equite() sur le nouveau.
+function equiteAncienne(plan, team) {
+  const st = {}; team.forEach(c => { st[c.id] = { bo: 0, pres: 0, abs: 0 }; });
+  const inRotation = (c, d) => c.actif && (!c.debut || c.debut <= d) && (!c.fin || c.fin >= d);
+  for (const day of Object.values(plan)) {
+    if (day.ferie) continue;
+    for (const id of day.matin) if (st[id]) st[id].bo += 0.5;
+    for (const id of day.apresmidi) if (st[id]) st[id].bo += 0.5;
+    for (const c of team) if (inRotation(c, day.iso)) { const ab = day.absents.find(x => x.id === c.id); if (ab) { st[c.id].abs += ab.p === 'journee' ? 1 : 0.5; st[c.id].pres += ab.p === 'journee' ? 0 : 0.5; } else st[c.id].pres += 1; }
+  }
+  const rows = team.filter(c => st[c.id].pres || st[c.id].abs);
+  const totalBo = rows.reduce((s, c) => s + st[c.id].bo, 0), totalPres = rows.reduce((s, c) => s + st[c.id].pres, 0);
+  return rows.map(c => ({ id: `bo-${c.id}`, ...st[c.id], attendu: totalPres ? totalBo * st[c.id].pres / totalPres : 0 }));
+}
+test('équité identique à l’ancien outil sur 50 jeux aléatoires', () => {
+  for (let g = 20261213; g < 20261213 + 50; g++) {
+    const p = jeuAleatoire(g), from = '2026-10-05', to = '2027-03-26';
+    const ancien = executerMoteur(ANCIEN, p, { today: from, from, to, exporter: ['plan'] }).plan;
+    const team = Object.entries(p.data.equipe).map(([id, v]) => ({ id, ...v }));
+    const e = entreeRotation({ ...convertirBO(p, {}), boCalendrier: {}, moi: null });
+    const attendu = equiteAncienne(ancien, team).sort((a, b) => a.id.localeCompare(b.id));
+    const obtenu = equite(calculerRotation({ from, to, ...e }), e.equipe).sort((a, b) => a.id.localeCompare(b.id));
+    assert.deepEqual(obtenu, attendu, `graine ${g}`);
   }
 });
