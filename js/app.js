@@ -17,6 +17,8 @@ import * as vBoAnalyses from './ui/views/boAnalyses.js';
 import { saisirJournal } from './ui/views/carteBO.js';
 import { boActif } from './ui/bo.js';
 import { ouvrirJourBO } from './ui/formsBO.js';
+import { ouvrirReprise } from './ui/migrationBO.js';
+import { repriseAnnulable, annulerReprise } from './core/migrationBO.js';
 import { imprimerMois, imprimerBureaux } from './ui/impressionBO.js';
 import { analyser } from './core/voix.js';
 import { creneauLibre } from './core/agenda.js';
@@ -261,6 +263,14 @@ const ACTIONS = {
     toast('Consignes retirées', { action: 'Annuler', onAction: () => store.put('reglages', { ...store.reglages(), id: 'general', planif: { ...reglagesPlanif(), regles: avant.regles, consignesTexte: avant.consignesTexte } }) });
   },
   'bo-suggestions': () => appliquerSuggestionsBO(),
+  'bo-reprise': () => ouvrirReprise(),
+  'bo-reprise-annuler': async () => {
+    const r = repriseAnnulable(store);
+    if (!r.ok) return toast(r.raison);
+    if (!(await confirmer('Annuler la reprise ? Les fiches créées, les absences, le journal et les réglages repris sont retirés ; vos autres données ne changent pas.', { ok: 'Annuler la reprise', danger: true }))) return;
+    annulerReprise(store);
+    toast('Reprise annulée.');
+  },
   'bo-sousvue': el => { vBackoffice.choisirSousVue(el.dataset.v); rendre(); },
   'bo-semaine': el => { vBackoffice.changerSemaine(Number(el.dataset.delta)); rendre(); },
   'bo-aller': el => { vBackoffice.allerA(el.dataset.date); rendre(); },

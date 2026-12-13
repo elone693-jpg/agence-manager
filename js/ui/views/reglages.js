@@ -2,6 +2,7 @@ import { esc } from '../dom.js';
 import { store, categories, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
 import { proposerCorrespondances } from '../../core/backoffice.js';
 import { boActif, tachesBO } from '../bo.js';
+import { repriseAnnulable } from '../../core/migrationBO.js';
 import { htmlBoutonsJumelage } from '../jumelage.js';
 import { bureau } from '../bureau.js';
 import { TERRITOIRES, USAGES, territoireDuFuseau, feries, fmtJour } from '../../core/dates.js';
@@ -259,9 +260,13 @@ function sectionBOFusion() {
   if (!boActif()) {
     return `<section class="card span-2" id="back-office-fusion"><header><h2>Back office dans AgenceManager</h2></header>
       <p class="small muted" style="margin-top:0">Les écrans du back office (planning, bureaux, équité, activité, carte du jour) apparaîtront une fois ses données reprises ici. Le dépôt du back office ne sera jamais modifié.</p>
-      <div class="row"><button class="btn" disabled>Reprendre les données du back office</button><span class="tiny muted">disponible à la prochaine version</span></div></section>`;
+      <div class="row"><button class="btn" data-act="bo-reprise" ${bo.cache?.payload ? '' : 'disabled'}>Reprendre les données du back office</button>
+        ${bo.cache?.payload ? '<span class="tiny muted">aperçu et contrôle avant d’appliquer</span>' : '<span class="tiny muted">Cochez « Lire l’outil back office » ci-dessous et synchronisez d’abord.</span>'}</div></section>`;
   }
   const b = reglagesBO();
+  const an = b.migration ? repriseAnnulable(store) : null;
+  const reprise = b.migration ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><span class="pill ok">Reprise faite le ${esc(new Date(b.migreLe).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</span>
+      ${an.ok ? '<button class="btn small" data-act="bo-reprise-annuler">Annuler la reprise</button>' : `<span class="tiny muted">${esc(an.raison)}</span>`}</div>` : '';
   const regle = (k, lib) => `<label class="check"><input type="checkbox" data-change="bo-reglage" data-k="${k}" ${b[k] !== false ? 'checked' : ''}> ${lib}</label>`;
   const tache = t => `<div class="row bo-tache-reglage" style="flex-wrap:wrap;gap:6px;margin-bottom:6px">
     <input type="text" value="${esc(t.nom)}" data-change="bo-tache" data-id="${esc(t.id)}" data-k="nom" aria-label="Nom de la tâche" style="flex:2 1 160px">
@@ -271,6 +276,7 @@ function sectionBOFusion() {
     <button class="btn small ghost" data-act="bo-tache-suppr" data-id="${esc(t.id)}" aria-label="Supprimer ${esc(t.nom)}">✕</button></div>`;
   const exceptions = store.list('boCalendrier').sort((x, y) => x.id.localeCompare(y.id));
   return `<section class="card span-2" id="back-office-fusion"><header><h2>Back office</h2></header>
+    ${reprise}
     <div class="fields">
       <label class="field f-2"><span>Personnes par jour</span><select data-change="bo-reglage" data-k="parJour" data-num><option value="1"${+b.parJour !== 2 ? ' selected' : ''}>1</option><option value="2"${+b.parJour === 2 ? ' selected' : ''}>2</option></select></label>
       <label class="field f-2"><span>Seuil d’effectif (jours à risque)</span><input type="number" min="1" value="${esc(b.seuil || '')}" data-change="bo-reglage" data-k="seuil" data-num></label>

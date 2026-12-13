@@ -103,7 +103,8 @@ export function comparer(ancien, nouveau, { vers, aujourdhui }) {
 const COLLECTIONS_BO = ['boTaches', 'boAffectations', 'boOrdres', 'boJournal', 'boCalendrier'];
 const MARQUES = ['migreLe', 'coupure', 'source', 'migration'];
 const backoffice = store => store.reglages().backoffice ?? {};
-const ecrireBackoffice = (store, b) => store.patch('reglages', 'general', { backoffice: b });
+// put plutôt que patch : écrit aussi quand les réglages n'ont encore jamais été enregistrés.
+const ecrireBackoffice = (store, b) => store.put('reglages', { ...store.reglages(), id: 'general', backoffice: b });
 
 /**
  * Écrit le plan en une fois. Les fiches déjà présentes gardent leurs champs et reçoivent `bo` ;
