@@ -134,7 +134,7 @@ export function calculerRotation({ from, to, equipe, absenceDe, ferie, affectati
 /**
  * Arguments du moteur (sans from/to) à partir des données d'AgenceManager.
  * Équipe : fiches ayant une section « bo », sauf le manager, dans l'ordre bo.ordre puis prénom.
- * Absences : types qui comptent comme absence (télétravail exclu), statut autre que « refusée ».
+ * Absences : types qui comptent comme absence (télétravail exclu), validées seulement (ni demandées ni refusées).
  */
 export function entreeRotation({ collabs = [], absences = [], boAffectations = {}, boOrdres = {}, boCalendrier = {}, reglagesBO = {}, moi = null }) {
   const equipe = collabs.filter(c => c.bo && c.id !== moi)
@@ -143,7 +143,7 @@ export function entreeRotation({ collabs = [], absences = [], boAffectations = {
       ordre: c.bo.ordre, eviter: c.bo.eviter ?? [], doublure: c.bo.doublure }));
   const parCollab = {};
   for (const a of absences) (parCollab[a.collab] ??= []).push(a);
-  const absenceDe = (id, d, creneau) => absencesLe(parCollab[id] ?? [], d)
+  const absenceDe = (id, d, creneau) => absencesLe(parCollab[id] ?? [], d, { inclureDemandees: false })
     .find(a => a.absent && (a.portion === 'journee' || a.portion === creneau)) ?? null;
   const exceptions = boCalendrier, avecFeries = reglagesBO.feries !== false;
   return { equipe, absenceDe, ferie: d => ferieBO(d, { feries: avecFeries, exceptions }), affectations: boAffectations, ordres: boOrdres, reglages: reglagesBO };

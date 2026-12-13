@@ -105,3 +105,19 @@ test('entreeRotation : sortie de rotation et jour fermé par la direction', () =
   assert.equal(e.ferie('2026-10-07'), 'Fermé');
   assert.equal(e.ferie('2026-11-11'), 'Armistice');
 });
+
+test('entreeRotation : seul un congé validé retire du tour, pas un congé demandé', () => {
+  const collabs = [
+    { id: 'a', prenom: 'Ana', actif: true, bo: { rotation: true, ordre: 1 } },
+    { id: 'b', prenom: 'Ben', actif: true, bo: { rotation: true, ordre: 2 } },
+  ];
+  const absences = [
+    { collab: 'a', du: '2026-10-05', au: '2026-10-05', type: 'conges', statut: 'demandee' },
+    { collab: 'b', du: '2026-10-06', au: '2026-10-06', type: 'conges', statut: 'validee' },
+  ];
+  const e = entreeRotation({ collabs, absences, reglagesBO: { debut: '2026-10-05' }, moi: null });
+  assert.equal(e.absenceDe('a', '2026-10-05', 'matin'), null);
+  assert.notEqual(e.absenceDe('b', '2026-10-06', 'matin'), null);
+  const p = calculerRotation({ from: '2026-10-05', to: '2026-10-06', ...e });
+  assert.deepEqual(dutyIds(p['2026-10-05']), ['a']);
+});
