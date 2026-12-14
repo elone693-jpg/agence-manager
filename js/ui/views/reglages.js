@@ -209,7 +209,7 @@ function sectionBO(cfg) {
   const nomAM = id => { const c = am.find(x => x.id === id); return c ? `${c.prenom} ${c.nom ?? ''}`.trim() : ''; };
   return `<section class="card span-2" id="back-office">
     <header><h2>Outil back office</h2>${b.actif && bo.message ? `<span class="pill ${/illisible|non lu|indisponibles/.test(bo.message) ? 'danger' : 'ok'}">${esc(bo.message.split(' : ')[0])}</span>` : ''}</header>
-    <p class="small muted" style="margin-top:0">Relie AgenceManager à l’outil « Rotation back office » (lecture seule) : ses absences apparaissent ici, et le planificateur connaît les jours où chacun est de back office.</p>
+    <p class="small muted" style="margin-top:0">Relie AgenceManager à l’outil « Rotation back office » (lecture seule) : ses absences apparaissent ici, et ses changements sont signalés après la reprise.</p>
     ${!cfg.token ? '<div class="alert info">Activez d’abord la synchronisation ci-dessus : la lecture passe par votre clé GitHub.</div>' : ''}
     <label class="check"><input type="checkbox" data-change="bo-actif" ${b.actif ? 'checked' : ''} ${cfg.token ? '' : 'disabled'}> Lire l’outil back office</label>
     ${b.actif ? `

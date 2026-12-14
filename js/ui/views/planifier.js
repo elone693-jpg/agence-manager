@@ -2,7 +2,7 @@
 // selon la présence de chacun, à ajuster puis créer en un clic ; et moments à replanifier après une absence.
 
 import { esc, ICONES } from '../dom.js';
-import { ui, store, nomCollab, bo, reglagesPlanif, collab, moi, absences, today, taches } from '../ctx.js';
+import { ui, store, nomCollab, reglagesPlanif, collab, moi, absences, today, taches } from '../ctx.js';
 import { boDispo, repriseFaiteUI } from '../bo.js';
 import { propositions, replanifications, occurrencesADeplacer, moisParDefaut, collabsAPlanifier, dependances } from '../planif.js';
 import { ACTIVITES } from '../../core/planificateur.js';
@@ -150,15 +150,13 @@ export function render() {
       <label class="field" style="width:150px"><span>Heure des entretiens</span><input type="time" step="300" value="${esc(p.heureEM ?? '')}" data-change="planif-opt" data-o="heureEM"></label>
       <label class="field" style="width:150px" title="Absence continue à partir de laquelle un moment manqué est abandonné au lieu d’être reporté au mois suivant"><span>Long arrêt (jours)</span><input type="number" min="1" max="365" value="${p.seuilLongArret ?? 15}" data-change="planif-opt" data-o="seuilLongArret" data-num></label>
       <label class="field" style="width:120px"><span>Max. par jour</span><input type="number" min="1" max="8" value="${p.maxParJour}" data-change="planif-opt" data-o="maxParJour" data-num></label>
-      <label class="check" ${boDispo() ? '' : 'title="Reliez d’abord l’outil back office dans Réglages"'}><input type="checkbox" data-change="planif-opt" data-o="eviterBO" ${p.eviterBO ? 'checked' : ''} ${boDispo() ? '' : 'disabled'}> Éviter les jours de back office</label>
+      <label class="check" ${boDispo() ? '' : 'title="Les jours de back office apparaîtront après la synchro avec l’appareil où la reprise du back office a été faite"'}><input type="checkbox" data-change="planif-opt" data-o="eviterBO" ${p.eviterBO ? 'checked' : ''} ${boDispo() ? '' : 'disabled'}> Éviter les jours de back office</label>
     </div>
     ${vosAbsences()}
     ${blocConsignes(p)}
     <p class="small muted" style="margin:10px 0 0">${repriseFaiteUI()
       ? 'Présences prises en compte : absences et jours de back office d’AgenceManager, votre agenda (tâches et rendez-vous de l’iPhone).'
-      : boDispo()
-      ? `Présences prises en compte : absences d’AgenceManager et du back office, jours de back office de chacun, votre agenda (tâches et rendez-vous de l’iPhone). ${esc(bo.message || '')}`
-      : 'Présences prises en compte : absences saisies dans AgenceManager et votre agenda. <a href="#/reglages">Reliez l’outil back office</a> pour ajouter ses absences et les jours de back office.'}</p>
+      : 'Présences prises en compte : absences saisies dans AgenceManager et votre agenda. Les jours de back office apparaîtront après la synchro avec l’appareil où la reprise du back office a été faite.'}</p>
   </section>
 
   <section class="card"${enSemaine ? ' hidden' : ''}>

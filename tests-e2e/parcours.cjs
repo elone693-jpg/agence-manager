@@ -90,6 +90,12 @@ async function deplacerParBouton(page, selecteur) {
       verifier(await rep.locator('[data-act="bo-reprise"]').count() === 0, 'bouton « Reprendre » encore là');
       verifier(/synchro/i.test(await rep.locator('#back-office-fusion').innerText()), 'pas d’indication de synchro');
       verifier(await rep.evaluate(() => localStorage.getItem('am:bo-moteur')) === null, 'am:bo-moteur gardée');
+      await rep.goto(`${URL}#/planifier`); await rep.waitForTimeout(400);
+      const pl = await rep.locator('main').innerText();
+      verifier(/après la synchro/.test(pl) && !/Reliez/.test(pl), 'Planifier ne dit pas de synchroniser');
+      await rep.goto(`${URL}#/backoffice`); await rep.waitForTimeout(400);
+      verifier(/après la synchro/.test(await rep.locator('main').innerText()), 'Back office ne dit pas de synchroniser');
+      await rep.goto(`${URL}#/reglages`); await rep.waitForSelector('#back-office-fusion');
     });
     await etape('Mac : reprise reçue, onglet et Réglages sans annulation', async () => {
       await rep.evaluate(async () => {
