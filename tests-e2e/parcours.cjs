@@ -121,12 +121,29 @@ async function deplacerParBouton(page, selecteur) {
       const n = await p.evaluate(() => window.__changeSurDlg);
       verifier(n === 0, `${n} écouteur(s) posé(s) sur #dlg`);
     });
-    await etape('Mac : reprise, appliquer puis annuler', async () => {
+    await etape('Mac : reprise, appliquer', async () => {
       const p = rep.page;
       await p.click('[data-rep-appliquer]'); await p.waitForTimeout(500);
       verifier(await p.locator('#nav a[href="#/backoffice"]').count() > 0, 'onglet Back office absent après reprise');
       await p.goto(`${URL}#/reglages`); await p.waitForTimeout(400);
       verifier(/Reprise faite/.test(await p.locator('#back-office-fusion').innerText()), 'Réglages sans « Reprise faite »');
+    });
+    await etape('Mac : bascule, Planifier et Équipe lisent le back office repris', async () => {
+      const p = rep.page;
+      await p.goto(`${URL}#/planifier`); await p.waitForTimeout(400);
+      verifier(!(await p.locator('[data-o="eviterBO"]').isDisabled()), 'case « Éviter les jours de back office » désactivée');
+      await p.goto(`${URL}#/equipe`); await p.waitForTimeout(400);
+      verifier(await p.locator('.bo-tag').count() > 1, 'aucune étiquette BO dans la grille de présence');
+    });
+    await etape('Mac : bascule, ancien outil réduit à une ligne', async () => {
+      const p = rep.page;
+      await p.goto(`${URL}#/reglages`); await p.waitForTimeout(400);
+      verifier(await p.locator('#back-office .bo-ancien-lien').isVisible(), 'ligne « repris dans AgenceManager » absente');
+      verifier(await p.locator('[data-change="bo-actif"]').count() === 0, 'case « Lire l’outil back office » encore là');
+    });
+    await etape('Mac : reprise, annuler', async () => {
+      const p = rep.page;
+      await p.goto(`${URL}#/reglages`); await p.waitForTimeout(400);
       await p.click('[data-act="bo-reprise-annuler"]'); await p.waitForTimeout(200);
       await p.click('[data-ok]'); await p.waitForTimeout(500);
       verifier(await p.locator('#nav a[href="#/backoffice"]').count() === 0, 'onglet encore présent après annulation');
@@ -151,6 +168,33 @@ async function deplacerParBouton(page, selecteur) {
         verifier(!mac.erreurs.length, mac.erreurs.join(' | '));
       });
     }
+    await etape('Mac : absence commencée, « Terminer hier » et suppression confirmée', async () => {
+      const r = await mac.evaluate(async () => {
+        const { store, today } = await import('/js/ui/ctx.js');
+        const { addDays } = await import('/js/core/dates.js');
+        const c = store.list('equipe')[0].id, t = today();
+        store.put('absences', { id: 'e2e-en-cours', collab: c, type: 'maladie', du: addDays(t, -10), au: addDays(t, 5), portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '' });
+        store.put('absences', { id: 'e2e-passee', collab: c, type: 'conges', du: addDays(t, -20), au: addDays(t, -18), portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '' });
+        (await import('/js/ui/forms.js')).ouvrirAbsence({ id: 'e2e-en-cours' });
+        return { hier: addDays(t, -1) };
+      });
+      await mac.waitForTimeout(250);
+      await mac.click('#dlg [data-terminer]'); await mac.waitForTimeout(250);
+      const au = await mac.evaluate(async () => (await import('/js/ui/ctx.js')).store.get('absences', 'e2e-en-cours').au);
+      verifier(au === r.hier, `fin ${au}, attendu ${r.hier}`);
+      await mac.evaluate(async () => (await import('/js/ui/forms.js')).ouvrirAbsence({ id: 'e2e-passee' }));
+      await mac.waitForTimeout(250);
+      verifier(await mac.locator('#dlg [data-terminer]').count() === 0, '« Terminer hier » proposé pour une absence finie');
+      await mac.click('#dlg [data-suppr]'); await mac.waitForTimeout(250);
+      verifier(await mac.locator('#dlg [data-ok]').count() === 1, 'pas de confirmation avant de supprimer une absence passée');
+      await mac.click('#dlg [data-close]'); await mac.waitForTimeout(250);
+      const reste = await mac.evaluate(async () => !!(await import('/js/ui/ctx.js')).store.get('absences', 'e2e-passee'));
+      verifier(reste, 'absence supprimée malgré « Annuler »');
+      verifier(await mac.locator('#dlg [data-suppr]').count() === 1, 'la fiche de l’absence ne s’est pas rouverte après « Annuler »');
+      await mac.click('#dlg [data-close]'); await mac.waitForTimeout(250);
+      await mac.evaluate(async () => { const { store } = await import('/js/ui/ctx.js'); store.remove('absences', 'e2e-en-cours'); store.remove('absences', 'e2e-passee'); });
+      verifier(!mac.erreurs.length, mac.erreurs.join(' | '));
+    });
     await etape('Mac : Planning, semaine suivante puis Aujourd’hui', async () => {
       await aller(mac, 'planning');
       const t0 = await titre(mac);

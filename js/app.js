@@ -37,7 +37,7 @@ import { trierRegles, reconduire } from './core/consignes.js';
 import { deplacerOccurrence } from './core/recurrentes.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
-const VERSION = '1.15.1';
+const VERSION = '1.16.0';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
