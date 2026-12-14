@@ -83,7 +83,7 @@ Conception : `docs/superpowers/specs/2026-12-13-fusion-back-office-design.md`. L
 
 ## Rappel par mail (17 h, jours ouvrés)
 
-`scripts/rappel.mjs` prépare le mail de la veille : qui est de back office le prochain jour ouvré (week-ends, fériés de métropole et jours fermés par la direction sautés), relais, demi-journée non couverte, doublure, échange ou décalage, absents, programme, tâches cochées du jour, jours à risque sur 2 semaines. Il lit `donnees.json` du dépôt privé d'AgenceManager avec `gh` (déjà connecté sur le Mac) et calcule avec le moteur de l'app. Sortie : `{envoyer, sujet, texte}` ; `{envoyer: false, raison}` le week-end, avant la reprise du back office, ou si le dépôt est illisible.
+`scripts/rappel.mjs` prépare le mail de la veille : qui est de back office le prochain jour ouvré (week-ends, fériés de métropole et jours fermés par la direction sautés), relais, demi-journée non couverte, doublure, échange ou décalage, absents, programme, tâches cochées du jour, jours à risque sur 2 semaines. Il lit `donnees.json` du dépôt privé d'AgenceManager avec `gh` (déjà connecté sur le Mac) et calcule avec le moteur de l'app. Si le dépôt est illisible (clé `gh` expirée, GitHub indisponible), il lit la copie tenue par l'app Mac (`~/Library/Application Support/AgenceManager/donnees.json`) et le dit en fin de mail. Sortie : `{envoyer, sujet, texte}` ; `{envoyer: false, raison}` le week-end, avant la reprise du back office, sans personne dans la rotation, ou si ni le dépôt ni la copie ne sont lisibles.
 
 À faire une fois, **après** « Appliquer » la reprise : dans l'app Claude du Mac, modifier la tâche planifiée `rappel-back-office` pour qu'elle lance, depuis le dossier d'AgenceManager :
 ```bash
