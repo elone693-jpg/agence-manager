@@ -83,3 +83,31 @@ test('rappel : données anciennes signalées ; lien en dernière ligne', () => {
   assert.match(r.texte, /Aucune modification synchronisée depuis 5 jours : ouvrez AgenceManager/);
   assert.equal(r.texte.split('\n').at(-1), 'AgenceManager : https://exemple.test/am/');
 });
+
+// Ligne de commande : lancée par la tâche planifiée du Mac. Une sortie vide = un rappel perdu sans alerte.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const lancer = (args, env = {}) => JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', env: { ...process.env, ...env } }));
+
+test('ligne de commande : lancée par un chemin qui passe par un lien symbolique', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rappel-'));
+  symlinkSync(resolve('.'), join(dir, 'lien'));
+  writeFileSync(join(dir, 'd.json'), JSON.stringify(donnees()));
+  const r = lancer([join(dir, 'lien', 'scripts', 'rappel.mjs'), join(dir, 'd.json'), '2026-12-18']);
+  assert.equal(r.envoyer, true);
+});
+
+test('ligne de commande : dépôt illisible, repli sur la copie de l’app Mac, signalé', () => {
+  const home = mkdtempSync(join(tmpdir(), 'rappel-home-'));
+  mkdirSync(join(home, 'Library/Application Support/AgenceManager'), { recursive: true });
+  writeFileSync(join(home, 'Library/Application Support/AgenceManager/donnees.json'), JSON.stringify(donnees()));
+  const r = lancer(['scripts/rappel.mjs', 'github:x/y/donnees.json', '2026-12-18'], { GH_BIN: '/bin/false', HOME: home });
+  assert.equal(r.envoyer, true);
+  assert.match(r.texte, /copie enregistrée sur ce Mac/);
+  const vide = lancer(['scripts/rappel.mjs', 'github:x/y/donnees.json', '2026-12-18'], { GH_BIN: '/bin/false', HOME: mkdtempSync(join(tmpdir(), 'rappel-vide-')) });
+  assert.equal(vide.envoyer, false);
+  assert.match(vide.raison, /illisible/);
+});

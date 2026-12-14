@@ -3,10 +3,10 @@
 //
 // Usage : node scripts/rappel.mjs [source] [date-du-jour AAAA-MM-JJ]
 //   source par défaut : github:<AM_DEPOT ou elone693-jpg/agence-manager-donn-es>/donnees.json, lu avec `gh`
-//   (déjà connecté sur le Mac) ; sinon le chemin d'un fichier donnees.json.
+//   (déjà connecté sur le Mac), avec repli sur la copie de l'app Mac ; sinon le chemin d'un fichier donnees.json.
 //   Lien vers l'application en fin de mail : AM_URL (optionnel).
 // Sortie : JSON {envoyer, sujet, texte}, ou {envoyer: false, raison}, sur la sortie standard.
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -27,7 +27,7 @@ const libJour = d => `${nomJour(dow(d))} ${fmtCourt(d)}`;
  * @param aujourdhui  AAAA-MM-JJ
  * @returns {envoyer, sujet, texte, cible, qui} ou {envoyer: false, raison}
  */
-export function composerRappel(data, aujourdhui, { maintenant = Date.now(), lien = '' } = {}) {
+export function composerRappel(data, aujourdhui, { maintenant = Date.now(), lien = '', note = '' } = {}) {
   const store = new Store(data);
   const reglages = store.reglages();
   const R = { ...DEFAUT_REGLAGES.backoffice, ...(reglages.backoffice ?? {}) };
@@ -77,6 +77,7 @@ export function composerRappel(data, aujourdhui, { maintenant = Date.now(), lien
   for (const col of Object.values(data)) for (const v of Object.values(col ?? {})) if (v?._t > dernier) dernier = v._t;
   const ageJ = Math.round((maintenant - dernier) / 864e5);
   if (dernier && ageJ >= 3) lignes.push('', `Aucune modification synchronisée depuis ${ageJ} jours : ouvrez AgenceManager pour mettre les données à jour.`);
+  if (note) lignes.push('', note);
   if (lien) lignes.push('', `AgenceManager : ${lien}`);
 
   return { envoyer: true, sujet: `Back office ${libJour(cible)} : ${titre}`, texte: lignes.join('\n'), cible, qui };
@@ -84,21 +85,32 @@ export function composerRappel(data, aujourdhui, { maintenant = Date.now(), lien
 
 function lireGithub(spec) {
   const [owner, repo, ...chemin] = spec.slice(7).split('/');
-  const gh = [process.env.GH_BIN, join(homedir(), '.local/bin/gh'), 'gh'].find(b => b && (b === 'gh' || existsSync(b)));
+  const gh = [process.env.GH_BIN, join(homedir(), '.local/bin/gh'), '/opt/homebrew/bin/gh', '/usr/local/bin/gh', 'gh'].find(b => b && (b === 'gh' || existsSync(b)));
   // Média brut : fonctionne aussi au-delà de 1 Mo (le champ content de l'API est alors vide).
   const brut = execFileSync(gh, ['api', '-H', 'Accept: application/vnd.github.raw', `repos/${owner}/${repo}/contents/${chemin.join('/')}`],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
   return JSON.parse(brut);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Copie des données tenue par l'app Mac installée (js/ui/bureau.js) : repli si le dépôt est illisible.
+const COPIE_MAC = () => join(homedir(), 'Library/Application Support/AgenceManager/donnees.json');
+const estLance = () => { try { return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } };
+
+if (process.argv[1] && estLance()) {
   const [src = `github:${process.env.AM_DEPOT || 'elone693-jpg/agence-manager-donn-es'}/donnees.json`, jour = todayISO()] = process.argv.slice(2);
-  let data;
+  let data, note = '';
   try { data = src.startsWith('github:') ? lireGithub(src) : JSON.parse(readFileSync(src, 'utf8')); }
   catch (e) {
-    console.log(JSON.stringify({ envoyer: false, raison: `données illisibles (${src}) : ${String(e.message).split('\n')[0]}` }));
-    process.exit(0);
+    const cause = String(e.stderr || e.message).trim().split('\n')[0];
+    try {
+      if (!src.startsWith('github:')) throw e;
+      data = JSON.parse(readFileSync(COPIE_MAC(), 'utf8'));
+      note = `Note : données lues dans la copie enregistrée sur ce Mac, le dépôt de synchro était illisible (${cause}).`;
+    } catch {
+      console.log(JSON.stringify({ envoyer: false, raison: `données illisibles (${src}) : ${cause}` }));
+      process.exit(0);
+    }
   }
-  const r = composerRappel(data, jour, { lien: process.env.AM_URL || '' });
+  const r = composerRappel(data, jour, { lien: process.env.AM_URL || '', note });
   console.log(JSON.stringify(r.envoyer ? { envoyer: true, sujet: r.sujet, texte: r.texte } : r, null, 2));
 }
