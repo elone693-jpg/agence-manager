@@ -21,6 +21,13 @@ export function ferieBO(date, { feries: avecFeries = true, exceptions = {} } = {
 
 export const dutyIds = jour => [...new Set([...jour.matin, ...jour.apresmidi])];
 
+// Portion de back office d'une personne un jour du plan : 'journee' | 'matin' | 'apresmidi' | null (férié compris).
+export function portionService(jour, id) {
+  if (!jour || jour.ferie) return null;
+  const m = jour.matin.includes(id), a = jour.apresmidi.includes(id);
+  return m && a ? 'journee' : m ? 'matin' : a ? 'apresmidi' : null;
+}
+
 export const enRotation = (c, d) => !!c.actif && (!c.debut || c.debut <= d) && (!c.fin || c.fin >= d);
 export const enDoublure = (c, d) => !!(c?.doublure?.tuteur && c.doublure.jusqu && d <= c.doublure.jusqu);
 

@@ -1,7 +1,8 @@
 // Branche le planificateur sur les données de l'app : absences (dont back office), jours de back office,
 // agenda du manager (tâches et rendez-vous de l'iPhone), moments déjà prévus.
 
-import { store, today, insts, absences, estOuvre, equipeActive, serviceBO, boRelie, reglagesPlanif, taches, moi } from './ctx.js';
+import { store, today, insts, absences, estOuvre, equipeActive, reglagesPlanif, taches, moi } from './ctx.js';
+import { boDispo, serviceJour } from './bo.js';
 import { proposerMois, aReplanifier, ACTIVITES } from '../core/planificateur.js';
 import { absencesLe, dureeAbsenceContinue } from '../core/equipe.js';
 import { occurrencesAReplanifier } from '../core/recurrentes.js';
@@ -26,12 +27,12 @@ export function dependances() {
     absence: (c, d) => portionAbsence(abs, c, d),
     // Vos congés : vous menez ces moments, ils ne peuvent pas avoir lieu sans vous.
     absenceManager: d => (moi() ? portionAbsence(abs, moi(), d) : null),
-    service: boRelie() ? (c, d) => serviceBO(c, d) : () => null,
+    service: boDispo() ? (c, d) => serviceJour(c, d) : () => null,
     occupe: d => insts(d, d, { avecAgenda: true }).filter(i => i.debut && i.statut !== 'annule')
       .map(i => [toMin(i.debut), toMin(i.fin) ?? toMin(i.debut) + 60]),
     moments: d => insts(d, d).filter(i => i.statut !== 'annule' && OBLIG_ACT[i.tache.oblig]).length,
     durees: { de: obligs.coaching?.duree ?? ACTIVITES.de.duree, em: obligs.mensuel?.duree ?? ACTIVITES.em.duree },
-    fenetre: p.fenetre, eviterBO: p.eviterBO && boRelie(), maxParJour: p.maxParJour,
+    fenetre: p.fenetre, eviterBO: p.eviterBO && boDispo(), maxParJour: p.maxParJour,
     // Entretiens mensuels à heure fixe (14 h 30 par défaut) ; vide = heure libre.
     heures: p.heureEM ? { em: p.heureEM } : {},
     // Au-delà de ce nombre de jours d'absence continue, un moment qui ne tient plus dans son mois est abandonné.

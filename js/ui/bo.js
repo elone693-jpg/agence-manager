@@ -1,8 +1,9 @@
 // Back office fusionné : accès de l'interface au moteur de rotation (js/core/rotation.js) à partir du store.
 // Le plan est mis en cache par intervalle et vidé à chaque modification du store.
 
-import { store, moi, reglagesBO } from './ctx.js';
-import { entreeRotation, calculerRotation } from '../core/rotation.js';
+import { store, moi, reglagesBO, boRelie, serviceBO } from './ctx.js';
+import { entreeRotation, calculerRotation, portionService } from '../core/rotation.js';
+import { repriseFaite } from '../core/migrationBO.js';
 
 // Écrans visibles seulement une fois les données du back office reprises (étape 3 : migration).
 export const boActif = () => !!reglagesBO().migreLe;
@@ -38,4 +39,14 @@ export function journalBO(date) {
 export function ecrireJournal(date, champs) {
   const { id: _i, _t, ...j } = journalBO(date);
   store.put('boJournal', { ...j, ...champs, id: date });
+}
+
+// Bascule (étape 4) : après une vraie reprise, « qui est de back office » vient du moteur interne ;
+// avant (ou avec les seules données d'exemple), de l'ancien outil.
+export const repriseFaiteUI = () => repriseFaite(reglagesBO());
+export const boDispo = () => repriseFaiteUI() || boRelie();
+export function serviceJour(id, date) {
+  if (!repriseFaiteUI()) return serviceBO(id, date);
+  const an = date.slice(0, 4);
+  return portionService(planBO(`${an}-01-01`, `${an}-12-31`)[date], id);
 }
