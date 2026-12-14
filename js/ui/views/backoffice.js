@@ -28,7 +28,7 @@ export const noms = ids => ids.map(id => nomCollab(id, true)).join(', ');
 export function render() {
   if (!boActif()) {
     return `<section class="card"><header><h2>Back office</h2></header>
-      <p style="margin:0">Les écrans du back office apparaîtront une fois ses données reprises dans AgenceManager (Réglages → Back office).</p></section>`;
+      <p style="margin:0">Les écrans du back office apparaîtront après la synchro avec l’appareil où la reprise du back office a été faite.</p></section>`;
   }
   const v = SOUS_VUES[ui.boSousVue] ? ui.boSousVue : 'planning';
   const onglets = `<div class="seg" role="group" aria-label="Back office" style="margin-bottom:12px">${Object.entries(SOUS_VUES)
