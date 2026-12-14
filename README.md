@@ -79,7 +79,23 @@ Conception : `docs/superpowers/specs/2026-12-13-fusion-back-office-design.md`. L
 - Version 1.15.1 : le numéro affiché dans Réglages (resté à 1.7.1) suit désormais la version du cache ; la CI refuse un écart entre les deux.
 - Étape 4 (version 1.16.0, faite) : bascule. Dès que la reprise est appliquée, Planifier (« Éviter les jours de back office ») et la grille de présence d'Équipe lisent les jours de back office dans AgenceManager ; l'ancien outil n'est plus lu que pour signaler ses changements (bandeau), sans sa page ni son moteur. Une absence commencée avant aujourd'hui propose « Terminer hier » (fin à la veille, les jours passés ne changent pas) ; la supprimer demande confirmation. Avant la reprise, rien ne change.
   Marche à suivre : 1. ouvrir l'app sur l'iPhone en ligne pour qu'elle passe en 1.16.0 ; 2. sur le Mac, synchroniser puis Réglages › Back office › « Reprendre les données du back office » ; 3. vérifier le contrôle (aucun écart passé), associer l'équipe, « Appliquer » ; 4. saisir ensuite absences et échanges dans AgenceManager seulement.
-- Étapes suivantes : migration, bascule, rappel de 17 h et fermeture de l'ancien site.
+- Étape 5 (version 1.16.1) : le rappel de 17 h lit AgenceManager (section suivante). Reste, sur votre accord : remplacer l'ancien site par un renvoi vers AgenceManager et supprimer `js/bo/` (qui sert encore à l'aperçu et à l'annulation de la reprise).
+
+## Rappel par mail (17 h, jours ouvrés)
+
+`scripts/rappel.mjs` prépare le mail de la veille : qui est de back office le prochain jour ouvré (week-ends, fériés de métropole et jours fermés par la direction sautés), relais, demi-journée non couverte, doublure, échange ou décalage, absents, programme, tâches cochées du jour, jours à risque sur 2 semaines. Il lit `donnees.json` du dépôt privé d'AgenceManager avec `gh` (déjà connecté sur le Mac) et calcule avec le moteur de l'app. Sortie : `{envoyer, sujet, texte}` ; `{envoyer: false, raison}` le week-end, avant la reprise du back office, ou si le dépôt est illisible.
+
+À faire une fois, **après** « Appliquer » la reprise : dans l'app Claude du Mac, modifier la tâche planifiée `rappel-back-office` pour qu'elle lance, depuis le dossier d'AgenceManager :
+```bash
+node scripts/rappel.mjs
+```
+au lieu du script de l'ancien dépôt, et qu'elle envoie le résultat par Gmail quand `envoyer` vaut `true`, et vous prévienne de la `raison` quand elle n'est pas « week-end ». Le dossier doit être à jour (`git pull`). Lien en fin de mail : variable `AM_URL` (facultative). Autre dépôt de données : variable `AM_DEPOT` (`compte/depot`).
+
+Essai à blanc, sans envoi, sur un fichier et une date :
+```bash
+node scripts/rappel.mjs chemin/vers/donnees.json 2026-12-18
+```
+Contrôle : `tests/rappel.test.mjs` vérifie, pour chaque jour ouvré d'octobre 2026 à janvier 2027, que le rappel désigne les mêmes personnes que l'ancien outil.
 
 ## Agenda de l'iPhone (dans les deux sens)
 
