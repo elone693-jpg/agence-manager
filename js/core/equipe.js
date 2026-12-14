@@ -12,6 +12,13 @@ export const nomComplet = c => `${c.prenom} ${c.nom}`.trim();
 export const initiales = c => `${c.prenom?.[0] ?? ''}${c.nom?.[0] ?? ''}`.toUpperCase();
 export const typeAbsence = id => TYPES_ABSENCE.find(t => t.id === id) ?? TYPES_ABSENCE.find(t => t.id === 'autre');
 
+// Le manager : réglé dans Réglages → Profil, sinon la seule fiche dont le poste est directeur/manager.
+export function moiDe(reglages, equipe) {
+  const id = reglages?.moi;
+  if (id && equipe.some(c => c.id === id)) return id;
+  const dir = equipe.filter(c => /directeur|directrice|manager|responsable/i.test(c.poste ?? ''));
+  return dir.length === 1 ? dir[0].id : null;
+}
 export const actifLe = (c, date) => c.actif !== false && (!c.entree || c.entree <= date) && (!c.sortie || c.sortie >= date);
 
 // Absences effectives un jour donné, avec la portion concernée ce jour-là.
