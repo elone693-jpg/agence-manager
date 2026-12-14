@@ -126,3 +126,13 @@ test('terminerLaVeille : absence en cours, répétée sans fin, future, passée'
   assert.equal(terminerLaVeille({ du: '2026-11-02', au: '2026-11-06' }, '2026-12-14'), null);
   assert.equal(terminerLaVeille({ du: '2026-12-14', au: '2026-12-20' }, '2026-12-14'), null);
 });
+
+test('terminerLaVeille : la veille reste une journée entière quand la fin était une demi-journée', () => {
+  const a = { ...base, type: 'maladie', du: '2026-12-07', au: '2026-12-18', portionDebut: 'journee', portionFin: 'matin' };
+  const r = terminerLaVeille(a, '2026-12-16');
+  assert.equal(r.au, '2026-12-15');
+  assert.equal(absencesLe([a], '2026-12-15')[0].portion, absencesLe([r], '2026-12-15')[0].portion);
+  // Commencée hier l'après-midi : hier garde sa demi-journée de début.
+  const b = terminerLaVeille({ ...a, du: '2026-12-15', portionDebut: 'apresmidi' }, '2026-12-16');
+  assert.equal(absencesLe([b], '2026-12-15')[0].portion, 'apresmidi');
+});
