@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie, libelleRepetition } from '../js/core/saisieAbsences.js';
+import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie, libelleRepetition, terminerLaVeille } from '../js/core/saisieAbsences.js';
 import { absencesLe } from '../js/core/equipe.js';
 
 const base = { collab: 'marc', type: 'conges', du: '2026-12-16', au: '2026-12-16', portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '', repete: 'non' };
@@ -112,4 +112,17 @@ test('saisie en masse : en janvier, une date de décembre sans année est celle 
 test('formulaire : sans répétition ni « Sans date de fin », une fin vide est refusée', () => {
   const r = absenceDuFormulaire({ ...base, au: '' });
   assert.equal(r.erreur, 'Indiquez la date de fin, ou cochez « Sans date de fin ».');
+});
+
+test('terminerLaVeille : absence en cours, répétée sans fin, future, passée', () => {
+  const enCours = { du: '2026-12-01', au: '2026-12-31', type: 'maladie' };
+  assert.equal(terminerLaVeille(enCours, '2026-12-14').au, '2026-12-13');
+  const rep = { du: '2026-09-02', au: '', rec: { freq: 'hebdo', jours: [2], tous: 1 } };
+  const r = terminerLaVeille(rep, '2026-12-14');
+  assert.equal(r.au, '2026-12-13'); assert.deepEqual(r.rec, rep.rec);
+  const sf = terminerLaVeille({ du: '2026-11-02', au: '', sansFin: true }, '2026-12-14');
+  assert.equal(sf.au, '2026-12-13'); assert.equal(sf.sansFin, undefined);
+  assert.equal(terminerLaVeille({ du: '2026-12-20', au: '2026-12-22' }, '2026-12-14'), null);
+  assert.equal(terminerLaVeille({ du: '2026-11-02', au: '2026-11-06' }, '2026-12-14'), null);
+  assert.equal(terminerLaVeille({ du: '2026-12-14', au: '2026-12-20' }, '2026-12-14'), null);
 });

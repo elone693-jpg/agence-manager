@@ -115,3 +115,11 @@ export function libelleRepetition(rec) {
   const j = liste((rec?.jours ?? []).map(Number).map(n => JOURS[n]));
   return rec?.tous === 2 ? `un ${j} sur deux` : `chaque ${j}`;
 }
+
+// Arrêter une absence commencée avant aujourd'hui sans toucher aux jours passés : fin à la veille.
+// null si elle commence aujourd'hui ou plus tard, ou si elle est déjà finie.
+export function terminerLaVeille(a, aujourdhui) {
+  if (!a?.du || a.du >= aujourdhui || finAbsence(a) < aujourdhui) return null;
+  const { sansFin, ...reste } = a;
+  return { ...reste, au: addDays(aujourdhui, -1) };
+}

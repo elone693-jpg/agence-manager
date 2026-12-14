@@ -2,7 +2,7 @@
 
 import { store, equipe, equipeActive, cat, conflitsDe, today, nomCollab, reglagesBO, moi } from './ctx.js';
 import { boActif } from './bo.js';
-import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie } from '../core/saisieAbsences.js';
+import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie, terminerLaVeille } from '../core/saisieAbsences.js';
 import { esc, ouvrirDialogue, toast, confirmer, telecharger, ICONES } from './dom.js';
 import { STATUTS, PRIOS, FREQS, instances } from '../core/agenda.js';
 import { TYPES_ABSENCE } from '../core/defaults.js';
@@ -181,6 +181,7 @@ export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
     </form>
     <div class="dlg-foot">
       ${existante ? '<button class="btn danger" data-suppr>Supprimer</button>' : ''}
+      ${existante && terminerLaVeille(existante, today()) ? '<button class="btn" data-terminer title="Fin à la veille : les jours passés ne changent pas">Terminer hier</button>' : ''}
       <span class="spacer"></span><button class="btn" data-close>Annuler</button>
       <button class="btn primary" type="submit" form="f-abs">Enregistrer</button>
     </div>`, {
@@ -213,8 +214,20 @@ export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
         toast(existante ? 'Absence modifiée' : 'Absence ajoutée');
         onSave?.();
       };
-      dlg.querySelector('[data-suppr]')?.addEventListener('click', () => {
-        const s = store.get('absences', id); store.remove('absences', id); fermer();
+      dlg.querySelector('[data-terminer]')?.addEventListener('click', () => {
+        const t = terminerLaVeille(store.get('absences', id), today());
+        if (!t) return;
+        store.put('absences', { ...t, id }); fermer();
+        toast(`Absence terminée le ${fmtJour(t.au)}`);
+        onSave?.();
+      });
+      dlg.querySelector('[data-suppr]')?.addEventListener('click', async () => {
+        const s = store.get('absences', id);
+        // Supprimer une absence déjà commencée change aussi les jours passés (présence, back office).
+        if (s.du < today() && !(await confirmer('Cette absence a commencé avant aujourd’hui. La supprimer change aussi les jours passés (présence, back office). Pour l’arrêter, préférez « Terminer hier ».', { ok: 'Supprimer', danger: true }))) {
+          return ouvrirAbsence({ id, onSave });
+        }
+        store.remove('absences', id); fermer();
         toast('Absence supprimée', { action: 'Annuler', onAction: () => store.put('absences', { ...s, id }) });
       });
     },
