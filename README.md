@@ -79,7 +79,7 @@ Conception : `docs/superpowers/specs/2026-12-13-fusion-back-office-design.md`. L
 - Version 1.15.1 : le numéro affiché dans Réglages (resté à 1.7.1) suit désormais la version du cache ; la CI refuse un écart entre les deux.
 - Étape 4 (version 1.16.0, faite) : bascule. Dès que la reprise est appliquée, Planifier (« Éviter les jours de back office ») et la grille de présence d'Équipe lisent les jours de back office dans AgenceManager ; l'ancien outil n'est plus lu que pour signaler ses changements (bandeau), sans sa page ni son moteur. Une absence commencée avant aujourd'hui propose « Terminer hier » (fin à la veille, les jours passés ne changent pas) ; la supprimer demande confirmation. Avant la reprise, rien ne change.
   Marche à suivre : 1. ouvrir l'app sur l'iPhone en ligne pour qu'elle passe en 1.16.0 ; 2. sur le Mac, synchroniser puis Réglages › Back office › « Reprendre les données du back office » ; 3. vérifier le contrôle (aucun écart passé), associer l'équipe, « Appliquer » ; 4. saisir ensuite absences et échanges dans AgenceManager seulement.
-- Étape 5 (version 1.16.1) : le rappel de 17 h lit AgenceManager (section suivante). Reste, sur votre accord : remplacer l'ancien site par un renvoi vers AgenceManager et supprimer `js/bo/` (qui sert encore à l'aperçu et à l'annulation de la reprise).
+- Étape 5 (version 1.16.1) : le rappel de 17 h lit AgenceManager (section suivante). L'ancien site renvoie vers AgenceManager depuis le 14/12/2026 ; son moteur reste lisible dans sa page (dans un `<template>`, jamais exécuté) pour l'aperçu et l'annulation de la reprise. Reste, sur votre accord : supprimer `js/bo/`, puis le moteur de l'ancienne page.
 
 ## Rappel par mail (17 h, jours ouvrés)
 
