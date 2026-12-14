@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { convertirBO } from '../js/core/conversionBO.js';
-import { entreeRotation, calculerRotation, dutyIds } from '../js/core/rotation.js';
+import { entreeRotation, calculerRotation, dutyIds, portionService } from '../js/core/rotation.js';
 
 const payload = data => ({ app: 'rotation-back-office', data: { equipe: {}, taches: {}, absences: {}, affectations: {}, ordres: {}, reglages: {}, journal: {}, ...data } });
 const membre = (nom, ordre, extra = {}) => ({ nom, actif: true, debut: '', fin: '', ordre, couleur: ordre, ...extra });
@@ -135,4 +135,13 @@ test('entreeRotation : avant la coupure, seules les absences du back office comp
   assert.notEqual(e.absenceDe('a', '2026-10-06', 'matin'), null);
   assert.notEqual(e.absenceDe('a', '2026-12-21', 'matin'), null);
   assert.equal(e.absenceDe('a', '2026-12-22', 'matin'), null);
+});
+
+test('portionService : journée, matin, après-midi, absent, férié', () => {
+  assert.equal(portionService({ ferie: '', matin: ['a'], apresmidi: ['a'] }, 'a'), 'journee');
+  assert.equal(portionService({ ferie: '', matin: ['a'], apresmidi: ['b'] }, 'a'), 'matin');
+  assert.equal(portionService({ ferie: '', matin: ['b'], apresmidi: ['a'] }, 'a'), 'apresmidi');
+  assert.equal(portionService({ ferie: '', matin: ['b'], apresmidi: ['b'] }, 'a'), null);
+  assert.equal(portionService({ ferie: 'Noël', matin: ['a'], apresmidi: ['a'] }, 'a'), null);
+  assert.equal(portionService(undefined, 'a'), null);
 });

@@ -1,5 +1,6 @@
 import { esc, ICONES } from '../dom.js';
-import { ui, store, today, equipe, absences, nomCollab, serviceBO, boRelie, moi, semaineParDefaut } from '../ctx.js';
+import { ui, store, today, equipe, absences, nomCollab, moi, semaineParDefaut } from '../ctx.js';
+import { boDispo, serviceJour } from '../bo.js';
 import { vide } from './commun.js';
 import { addDays, dow, fmtCourt, fmtJour, isWeekend, ferie, isoWeek } from '../../core/dates.js';
 import { libelleRepetition } from '../../core/saisieAbsences.js';
@@ -40,7 +41,7 @@ function grille() {
     if (c.id !== moi() && !actifLe(c, x)) return '<td class="faint">–</td>';
     if (ferie(x)) return '<td class="we"></td>';
     const a = absencesLe(abs, x).find(z => z.collab === c.id && z.statut !== 'refusee');
-    const serv = serviceBO(c.id, x);
+    const serv = serviceJour(c.id, x);
     const marqueBO = serv ? `<span class="bo-tag" title="De back office${serv === 'journee' ? '' : serv === 'matin' ? ' le matin' : ' l’après-midi'}">BO</span>` : '';
     if (!a) return `<td data-act="nouvelle-absence" data-collab="${c.id}" data-date="${x}" style="cursor:copy">${marqueBO}</td>`;
     const t = typeAbsence(a.type);
@@ -63,7 +64,7 @@ function grille() {
         ${membres.map(c => `<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="avatar" style="--c:${esc(teinteCollab(c.couleur))};width:22px;height:22px;font-size:9px">${esc(initiales(c))}</span>${esc(nomComplet(c))}${c.id === moi() ? ' <span class="pill accent">vous</span>' : ''}</span></td>${jours.map(x => cellule(c, x)).join('')}</tr>`).join('')}
         <tr><td><b>Présents</b></td>${jours.map(x => { if (ferie(x)) return `<td class="we tiny" title="${esc(ferie(x))}">férié</td>`; const p = presence(equipe(), abs, x); return `<td class="tot${p.presents < seuil ? ' low' : ''}">${String(p.presents).replace('.', ',')}</td>`; }).join('')}</tr>
       </tbody></table></div>
-    <div class="chips" style="margin-top:12px">${TYPES_ABSENCE.map(t => `<span class="pill"><span class="dot" style="--c:${esc(t.couleur)}"></span>${esc(t.nom)}</span>`).join('')}<span class="pill">Hachuré : demandée</span>${boRelie() ? '<span class="pill"><span class="bo-tag">BO</span> de back office</span>' : ''}</div>
+    <div class="chips" style="margin-top:12px">${TYPES_ABSENCE.map(t => `<span class="pill"><span class="dot" style="--c:${esc(t.couleur)}"></span>${esc(t.nom)}</span>`).join('')}<span class="pill">Hachuré : demandée</span>${boDispo() ? '<span class="pill"><span class="bo-tag">BO</span> de back office</span>' : ''}</div>
     <p class="tiny faint" style="margin:8px 0 0">Cliquez sur une case vide pour saisir une absence. Les demandes non validées ne réduisent pas l’effectif.</p>
   </section>`;
 }
