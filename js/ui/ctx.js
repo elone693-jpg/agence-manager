@@ -3,7 +3,7 @@
 import { Store, sameData, uid } from '../core/store.js';
 import { todayISO, mondayOf, isOuvre, addDays, dow, TERRITOIRES, territoireDuFuseau, fuseauAppareil, configurerFeries } from '../core/dates.js';
 import { instances, conflits } from '../core/agenda.js';
-import { absencesLe, nomComplet } from '../core/equipe.js';
+import { absencesLe, nomComplet, moiDe } from '../core/equipe.js';
 import { analyser } from '../core/voix.js';
 import { GitHubSync, b64ToUtf8 } from '../sync/github.js';
 import { DEFAUT_REGLAGES, DEFAUT_OBLIGATIONS } from '../core/defaults.js';
@@ -102,13 +102,8 @@ export const cat = id => (id === '__agenda' ? CAT_AGENDA : teinte(store.categori
 export const categories = () => store.categories().map(teinte);
 export const collab = id => store.get('equipe', id);
 export const nomCollab = (id, court = false) => { const c = collab(id); return !c ? '?' : court ? `${c.prenom} ${c.nom?.[0] ?? ''}.` : nomComplet(c); };
-// Le manager (vous) : réglé dans Réglages → Profil, sinon la seule fiche dont le poste est directeur/manager.
-export function moi() {
-  const id = store.reglages().moi;
-  if (id && store.get('equipe', id)) return id;
-  const dir = store.list('equipe').filter(c => /directeur|directrice|manager|responsable/i.test(c.poste ?? ''));
-  return dir.length === 1 ? dir[0].id : null;
-}
+// Le manager (vous) : voir moiDe.
+export const moi = () => moiDe(store.reglages(), store.list('equipe'));
 
 // Conflits d'une tâche : chevauchements, collaborateurs absents, et vos propres absences.
 export const conflitsDe = t => {
