@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { executerMoteur } from '../js/bo/moteur.js';
+import { executerMoteur } from './fixtures/moteurAncien.mjs';
 import { convertirBO } from '../js/core/conversionBO.js';
 import { entreeRotation, calculerRotation } from '../js/core/rotation.js';
 import { effectifs, planBureaux } from '../js/core/bureaux.js';

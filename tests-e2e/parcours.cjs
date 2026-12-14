@@ -71,94 +71,55 @@ async function deplacerParBouton(page, selecteur) {
       await ctx.close();
     });
 
-    // ---------- Reprise du back office (étape 3) : copie du back office déjà lue, deux fiches existantes ----------
+    // ---------- Après la reprise (faite sur le Mac, reçue par la synchro) : plus d'ancien moteur ----------
     const { scenario } = await import(require('node:url').pathToFileURL(path.join(__dirname, '..', 'tests', 'fixtures', 'scenarioBO.mjs')).href);
     const graine = {
       bo: JSON.stringify({ payload: scenario(1), sha: 'e2e', lu: '2026-12-15T09:00:00.000Z', jours: null, calculeLe: '' }),
-      moteur: JSON.stringify({ html: require('node:fs').readFileSync(path.join(__dirname, '..', 'tests', 'fixtures', 'rotation-back-office.html'), 'utf8'), lu: Date.now() }),
       donnees: JSON.stringify({ equipe: { x: { prenom: 'Léa', nom: 'Martin', actif: true, _t: 1 }, y: { prenom: 'Bastien', nom: 'Roux', actif: true, _t: 1 } } }),
     };
-    const ouvrirReprise = async options => {
-      const ctx = await navigateur.newContext(options), page = await ctx.newPage();
-      await ctx.addInitScript(g => {
-        // Compte les écouteurs « change » posés sur l'élément #dlg lui-même (ils survivent à la fermeture).
-        window.__changeSurDlg = 0;
-        const ajouter = EventTarget.prototype.addEventListener;
-        EventTarget.prototype.addEventListener = function (type, ...r) { if (type === 'change' && this.id === 'dlg') window.__changeSurDlg++; return ajouter.call(this, type, ...r); };
-        if (localStorage.getItem('am:e2e-graine')) return;
-        localStorage.setItem('am:bo', g.bo); localStorage.setItem('am:bo-moteur', g.moteur); localStorage.setItem('am:donnees', g.donnees);
-        localStorage.setItem('am:e2e-graine', '1');
-      }, graine);
-      page.erreurs = []; page.on('pageerror', e => page.erreurs.push(e.message));
-      await page.clock.setFixedTime(new Date('2026-12-15T10:00:00'));
-      await page.goto(`${URL}#/reglages`); await page.waitForSelector('[data-act="bo-reprise"]');
-      await page.click('[data-act="bo-reprise"]');
-      await page.waitForFunction(() => /jours identiques/.test(document.querySelector('.rep-conformite')?.innerText ?? ''), null, { timeout: 30000 });
-      return { ctx, page };
-    };
-    const rep = await ouvrirReprise({ viewport: { width: 1400, height: 900 } }).catch(e => ({ erreur: e }));
-    await etape('Mac : reprise, aperçu et conformité', async () => {
-      verifier(!rep.erreur, String(rep.erreur?.message).split('\n')[0]);
-      const t = await rep.page.locator('.rep-conformite').innerText();
-      verifier(/0 différence/.test(t), t);
-      verifier(await rep.page.locator('.rep-equipe select').count() === 6, 'six membres attendus');
-      verifier(!(await rep.page.locator('[data-rep-appliquer]').isDisabled()), 'Appliquer désactivé sans raison');
+    const ctxRep = await navigateur.newContext({ viewport: { width: 1400, height: 900 } }), rep = await ctxRep.newPage();
+    await ctxRep.addInitScript(g => {
+      if (localStorage.getItem('am:e2e-graine')) return;
+      localStorage.setItem('am:bo', g.bo); localStorage.setItem('am:bo-moteur', '{"html":"x","lu":1}'); localStorage.setItem('am:donnees', g.donnees);
+      localStorage.setItem('am:e2e-graine', '1');
+    }, graine);
+    rep.erreurs = []; rep.on('pageerror', e => rep.erreurs.push(e.message));
+    await rep.clock.setFixedTime(new Date('2026-12-15T10:00:00'));
+    await rep.goto(`${URL}#/reglages`); await rep.waitForSelector('#back-office-fusion');
+    await etape('Mac : sans reprise, ni bouton de reprise ni ancien moteur gardé', async () => {
+      verifier(await rep.locator('[data-act="bo-reprise"]').count() === 0, 'bouton « Reprendre » encore là');
+      verifier(/synchro/i.test(await rep.locator('#back-office-fusion').innerText()), 'pas d’indication de synchro');
+      verifier(await rep.evaluate(() => localStorage.getItem('am:bo-moteur')) === null, 'am:bo-moteur gardée');
     });
-    await etape('Mac : reprise, un conflit bloque Appliquer', async () => {
-      const s = rep.page.locator('.rep-equipe select');
-      await s.nth(0).selectOption('x'); await s.nth(1).selectOption('x'); await rep.page.waitForTimeout(300);
-      verifier(await rep.page.locator('[data-rep-appliquer]').isDisabled(), 'Appliquer actif malgré le conflit');
-      verifier(await rep.page.locator('.rep-conflit').isVisible(), 'message de conflit absent');
-      await s.nth(1).selectOption(''); await rep.page.waitForTimeout(300);
-      verifier(!(await rep.page.locator('[data-rep-appliquer]').isDisabled()), 'Appliquer reste désactivé');
-    });
-    await etape('Mac : reprise, rouvrir n’accumule pas les écouteurs ; l’ancien outil est signalé', async () => {
-      const p = rep.page;
-      verifier(/saisissez les absences dans AgenceManager/.test(await p.locator('#f-reprise').innerText()), 'avertissement sur l’ancien outil absent');
-      await p.click('#dlg [data-close]'); await p.waitForTimeout(200);
-      await p.click('[data-act="bo-reprise"]');
-      await p.waitForFunction(() => /jours identiques/.test(document.querySelector('.rep-conformite')?.innerText ?? ''), null, { timeout: 30000 });
-      const n = await p.evaluate(() => window.__changeSurDlg);
-      verifier(n === 0, `${n} écouteur(s) posé(s) sur #dlg`);
-    });
-    await etape('Mac : reprise, appliquer', async () => {
-      const p = rep.page;
-      await p.click('[data-rep-appliquer]'); await p.waitForTimeout(500);
-      verifier(await p.locator('#nav a[href="#/backoffice"]').count() > 0, 'onglet Back office absent après reprise');
-      await p.goto(`${URL}#/reglages`); await p.waitForTimeout(400);
-      verifier(/Reprise faite/.test(await p.locator('#back-office-fusion').innerText()), 'Réglages sans « Reprise faite »');
+    await etape('Mac : reprise reçue, onglet et Réglages sans annulation', async () => {
+      await rep.evaluate(async () => {
+        const { store, bo } = await import('/js/ui/ctx.js');
+        const m = await import('/js/core/migrationBO.js');
+        const plan = m.planReprise(bo.cache.payload, { correspondance: { lea: 'x', bas: 'y' }, collabsAM: store.list('equipe'), absencesAM: store.list('absences'), moi: null });
+        m.ecrireReprise(store, plan, { quand: '2026-12-15T09:30', coupure: '2026-12-15', source: { depot: 'e2e', sha: 'e2e' } });
+      });
+      await rep.waitForTimeout(400);
+      verifier(await rep.locator('#nav a[href="#/backoffice"]').count() > 0, 'onglet Back office absent après reprise');
+      const t = await rep.locator('#back-office-fusion').innerText();
+      verifier(/Reprise faite/.test(t), 'Réglages sans « Reprise faite »');
+      verifier(await rep.locator('[data-act="bo-reprise-annuler"], [data-act="bo-reprise"]').count() === 0, 'reprise ou annulation encore proposée');
     });
     await etape('Mac : bascule, Planifier et Équipe lisent le back office repris', async () => {
-      const p = rep.page;
-      await p.goto(`${URL}#/planifier`); await p.waitForTimeout(400);
-      verifier(!(await p.locator('[data-o="eviterBO"]').isDisabled()), 'case « Éviter les jours de back office » désactivée');
-      await p.goto(`${URL}#/equipe`); await p.waitForTimeout(400);
-      verifier(await p.locator('.bo-tag').count() > 1, 'aucune étiquette BO dans la grille de présence');
+      await rep.goto(`${URL}#/planifier`); await rep.waitForTimeout(400);
+      verifier(!(await rep.locator('[data-o="eviterBO"]').isDisabled()), 'case « Éviter les jours de back office » désactivée');
+      await rep.goto(`${URL}#/equipe`); await rep.waitForTimeout(400);
+      verifier(await rep.locator('.bo-tag').count() > 1, 'aucune étiquette BO dans la grille de présence');
     });
-    await etape('Mac : bascule, ancien outil réduit à une ligne', async () => {
-      const p = rep.page;
-      await p.goto(`${URL}#/reglages`); await p.waitForTimeout(400);
-      verifier(await p.locator('#back-office .bo-ancien-lien').isVisible(), 'ligne « repris dans AgenceManager » absente');
-      verifier(await p.locator('[data-change="bo-actif"]').count() === 0, 'case « Lire l’outil back office » encore là');
+    await etape('Mac : bascule, ancien outil réduit à une ligne, changement signalé', async () => {
+      await rep.goto(`${URL}#/reglages`); await rep.waitForTimeout(400);
+      verifier(await rep.locator('#back-office .bo-ancien-lien').isVisible(), 'ligne « repris dans AgenceManager » absente');
+      verifier(await rep.locator('[data-change="bo-actif"]').count() === 0, 'case « Lire l’outil back office » encore là');
+      await rep.evaluate(async () => { const { bo, store } = await import('/js/ui/ctx.js'); bo.cache = { ...bo.cache, sha: 'change' }; store.emit(); });
+      await rep.waitForTimeout(300);
+      verifier(await rep.locator('.bo-ancien-modifie').count() > 0, 'bandeau « ancien outil modifié » absent');
+      verifier(!rep.erreurs.length, rep.erreurs.join(' | '));
     });
-    await etape('Mac : reprise, annuler', async () => {
-      const p = rep.page;
-      await p.goto(`${URL}#/reglages`); await p.waitForTimeout(400);
-      await p.click('[data-act="bo-reprise-annuler"]'); await p.waitForTimeout(200);
-      await p.click('[data-ok]'); await p.waitForTimeout(500);
-      verifier(await p.locator('#nav a[href="#/backoffice"]').count() === 0, 'onglet encore présent après annulation');
-      verifier(await p.locator('[data-act="bo-reprise"]').count() === 1, 'bouton de reprise absent après annulation');
-      verifier(!p.erreurs.length, p.erreurs.join(' | '));
-    });
-    if (rep.ctx) await rep.ctx.close();
-    await etape('iPhone : reprise, dialogue lisible', async () => {
-      const r = await ouvrirReprise({ ...devices['iPhone 13'] });
-      const deborde = await r.page.evaluate(() => document.querySelector('#dlg').scrollWidth > document.querySelector('#dlg').clientWidth + 1);
-      verifier(!deborde, 'débordement horizontal');
-      await r.page.click('#dlg [data-close]'); await r.page.waitForTimeout(200);
-      verifier(!r.page.erreurs.length, r.page.erreurs.join(' | '));
-      await r.ctx.close();
-    });
+    await ctxRep.close();
 
     const mac = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
     for (const e of ECRANS) {

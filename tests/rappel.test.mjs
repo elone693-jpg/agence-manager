@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { executerMoteur } from '../js/bo/moteur.js';
+import { executerMoteur } from './fixtures/moteurAncien.mjs';
 import { planReprise, ecrireReprise } from '../js/core/migrationBO.js';
 import { Store } from '../js/core/store.js';
 import { DEFAUT_TACHES_BO } from '../js/core/defaults.js';

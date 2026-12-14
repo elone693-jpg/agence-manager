@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { joursAbsenceBO, absencesPourAM, recurrenceValide, proposerCorrespondances, servicesBO, serviceDe, similarite } from '../js/core/backoffice.js';
-import { executerMoteur } from '../js/bo/moteur.js';
+import { executerMoteur } from './fixtures/moteurAncien.mjs';
 
 // Données fictives au format de l'outil back office.
 const payload = {

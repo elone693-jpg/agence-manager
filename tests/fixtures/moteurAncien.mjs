@@ -1,7 +1,7 @@
 // Exécute le moteur de rotation de l'outil back office (son index.html publié) pour savoir qui est
 // de back office chaque jour. On réutilise ses propres règles plutôt que de les recopier : une règle
 // changée dans le back office est prise en compte ici sans rien modifier.
-// À exécuter dans un Worker (worker.js) : le script du back office ne voit ni la page ni ses données.
+// Copie de test : AgenceManager ne l'exécute plus (supprimé de l'app le 14/12/2026) ; sert aux preuves de conformité.
 
 const MARQUEUR = '/* ---------- démarrage';
 
