@@ -7,7 +7,7 @@ import { absencesLe, nomComplet, moiDe } from '../core/equipe.js';
 import { analyser } from '../core/voix.js';
 import { GitHubSync, b64ToUtf8 } from '../sync/github.js';
 import { DEFAUT_REGLAGES, DEFAUT_OBLIGATIONS } from '../core/defaults.js';
-import { joursAbsenceBO, absencesPourAM, servicesBO, serviceDe, donneesBO } from '../core/backoffice.js';
+import { joursAbsenceBO, absencesPourAM, donneesBO } from '../core/backoffice.js';
 import { estImportAgenda, lireImport, planImport, instancesRdv } from '../core/agendaIphone.js';
 import { buildIcs } from '../core/ics.js';
 import { teinteCategorie } from './palette.js';
@@ -241,11 +241,12 @@ async function publierCalendrierSiBesoin(gh) {
 const hashTexte = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
 
 // ---------- Outil back office ----------
-// Lecture seule : son fichier de données (absences, équipe) et son moteur de rotation (qui est de service).
-const CLE_BO = 'am:bo', CLE_BO_MOTEUR = 'am:bo-moteur';
+// Après la reprise, l'ancien outil n'est plus lu que pour signaler ses changements (empreinte sha, bandeau).
+// Son moteur n'est plus exécuté ici : la copie qu'en gardaient les versions précédentes est effacée.
+const CLE_BO = 'am:bo';
+try { localStorage.removeItem('am:bo-moteur'); } catch { /* stockage indisponible */ }
 export const bo = { cache: lire(CLE_BO), message: '', enCours: false };
 export const boEquipe = () => donneesBO(bo.cache?.payload).equipe ?? {};
-export const boRelie = () => reglagesBO().actif && !!bo.cache?.payload;
 
 let memoAbsBO = { cle: '', val: [] };
 export function absencesBO() {
@@ -255,30 +256,6 @@ export function absencesBO() {
   const cle = `${bo.cache.lu}|${JSON.stringify(r.correspondance)}|${today()}`;
   if (memoAbsBO.cle !== cle) memoAbsBO = { cle, val: absencesPourAM(joursAbsenceBO(bo.cache.payload, addDays(today(), -60), addDays(today(), 200)), r.correspondance) };
   return memoAbsBO.val;
-}
-let memoServ = { cle: '', val: {} };
-// Portion de service back office du collaborateur ce jour-là ('journee' | 'matin' | 'apresmidi' | null).
-export function serviceBO(amId, date) {
-  const r = reglagesBO();
-  if (!r.actif || !bo.cache?.jours) return null;
-  if (memoServ.cle !== bo.cache.calculeLe) memoServ = { cle: bo.cache.calculeLe, val: servicesBO(bo.cache.jours) };
-  return serviceDe(memoServ.val, r.correspondance, amId, date);
-}
-
-// Moteur de l'ancien outil, tel que lu à la dernière synchro (null si jamais lu).
-export const moteurBO = () => lire(CLE_BO_MOTEUR);
-const calculerServices = (html, payload) => moteurAncien(html, payload, { from: addDays(today(), -7), to: addDays(today(), 120), delai: 15000 });
-
-// Exécute l'ancien moteur dans un Worker sur une période (contrôle de conformité de la reprise : toute l'histoire).
-export function moteurAncien(html, payload, { from, to, delai = 60000 }) {
-  return new Promise((ok, ko) => {
-    let w;
-    try { w = new Worker(new URL('../bo/worker.js', import.meta.url), { type: 'module' }); } catch (e) { return ko(e); }
-    const minuteur = setTimeout(() => { w.terminate(); ko(new Error('calcul trop long')); }, delai);
-    w.onmessage = ({ data }) => { clearTimeout(minuteur); w.terminate(); data.ok ? ok(data.jours) : ko(new Error(data.erreur)); };
-    w.onerror = e => { clearTimeout(minuteur); w.terminate(); ko(new Error(e.message || 'erreur du moteur')); };
-    w.postMessage({ html, payload, today: today(), from, to });
-  });
 }
 
 async function actualiserBO(gh) {
@@ -291,32 +268,9 @@ async function actualiserBO(gh) {
     if (status === 404) throw Object.assign(new Error('introuvable'), { status: 404 });
     const b64 = json.content || (await gh.requete(`${base}/git/blobs/${json.sha}`)).json.content;
     const payload = JSON.parse(b64ToUtf8(b64));
-    // Après la reprise : seulement l'empreinte et la copie, pour signaler les changements. Ni page ni Worker.
-    if (r.migration) {
-      bo.cache = { payload, sha: json.sha, lu: new Date().toISOString(), jours: null, calculeLe: '' };
-      ecrire(CLE_BO, bo.cache);
-      bo.message = `Ancien outil lu à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (surveillance des changements).`;
-      store.emit();
-      return;
-    }
-    // Moteur de rotation : la page publiée du back office, relue une fois par jour.
-    let moteur = lire(CLE_BO_MOTEUR), nouveauMoteur = false;
-    if (!moteur?.html || Date.now() - moteur.lu > 86400000) {
-      try {
-        const html = await (await fetch(new URL('index.html', r.page), { cache: 'no-cache' })).text();
-        moteur = { html, lu: Date.now() }; nouveauMoteur = true;
-        ecrire(CLE_BO_MOTEUR, moteur);
-      } catch { /* hors ligne : on garde l'ancien moteur */ }
-    }
-    let jours = bo.cache?.jours ?? null, calculeLe = bo.cache?.calculeLe ?? '', alerte = '';
-    if (moteur?.html && (nouveauMoteur || json.sha !== bo.cache?.sha || !jours || !calculeLe.startsWith(today()))) {
-      try { jours = await calculerServices(moteur.html, payload); calculeLe = `${today()} ${Date.now()}`; }
-      catch (e) { alerte = ` Jours de back office indisponibles (${e.message}).`; }
-    }
-    bo.cache = { payload, sha: json.sha, lu: new Date().toISOString(), jours, calculeLe };
+    bo.cache = { payload, sha: json.sha, lu: new Date().toISOString() };
     ecrire(CLE_BO, bo.cache);
-    const n = Object.keys(donneesBO(payload).absences ?? {}).length;
-    bo.message = `Back office lu à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : ${n} absence(s).${alerte}`;
+    bo.message = `Ancien outil lu à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (surveillance des changements).`;
     store.emit();
   } catch (e) {
     bo.message = e.status === 404 || e.status === 403

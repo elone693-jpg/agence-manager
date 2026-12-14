@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { executerMoteur } from '../js/bo/moteur.js';
+import { executerMoteur } from './fixtures/moteurAncien.mjs';
 import { calculerRotation } from '../js/core/rotation.js';
 import { planReprise, couvre, entreeDeReprise, comparer, ecrireReprise, repriseAnnulable, annulerReprise, repriseFaite, ancienOutilModifie } from '../js/core/migrationBO.js';
 import { Store } from '../js/core/store.js';
