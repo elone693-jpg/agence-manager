@@ -120,6 +120,8 @@ export function libelleRepetition(rec) {
 // null si elle commence aujourd'hui ou plus tard, ou si elle est déjà finie.
 export function terminerLaVeille(a, aujourdhui) {
   if (!a?.du || a.du >= aujourdhui || finAbsence(a) < aujourdhui) return null;
-  const { sansFin, ...reste } = a;
-  return { ...reste, au: addDays(aujourdhui, -1) };
+  const { sansFin, ...reste } = a, hier = addDays(aujourdhui, -1);
+  if (a.rec) return { ...reste, au: hier }; // répétée : seule portionDebut compte
+  // La fin en demi-journée tombait sur l'ancien dernier jour : hier reste tel qu'il était.
+  return { ...reste, au: hier, portionFin: reste.du === hier ? (reste.portionDebut || 'journee') : 'journee' };
 }
