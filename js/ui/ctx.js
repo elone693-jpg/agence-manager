@@ -296,6 +296,14 @@ async function actualiserBO(gh) {
     if (status === 404) throw Object.assign(new Error('introuvable'), { status: 404 });
     const b64 = json.content || (await gh.requete(`${base}/git/blobs/${json.sha}`)).json.content;
     const payload = JSON.parse(b64ToUtf8(b64));
+    // Après la reprise : seulement l'empreinte et la copie, pour signaler les changements. Ni page ni Worker.
+    if (r.migration) {
+      bo.cache = { payload, sha: json.sha, lu: new Date().toISOString(), jours: null, calculeLe: '' };
+      ecrire(CLE_BO, bo.cache);
+      bo.message = `Ancien outil lu à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (surveillance des changements).`;
+      store.emit();
+      return;
+    }
     // Moteur de rotation : la page publiée du back office, relue une fois par jour.
     let moteur = lire(CLE_BO_MOTEUR), nouveauMoteur = false;
     if (!moteur?.html || Date.now() - moteur.lu > 86400000) {
