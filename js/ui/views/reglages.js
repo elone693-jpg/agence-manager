@@ -2,7 +2,7 @@ import { esc } from '../dom.js';
 import { store, categories, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
 import { proposerCorrespondances } from '../../core/backoffice.js';
 import { boActif, tachesBO } from '../bo.js';
-import { repriseAnnulable, ancienOutilModifie } from '../../core/migrationBO.js';
+import { repriseAnnulable, ancienOutilModifie, repriseFaite } from '../../core/migrationBO.js';
 import { htmlBoutonsJumelage } from '../jumelage.js';
 import { bureau } from '../bureau.js';
 import { TERRITOIRES, USAGES, territoireDuFuseau, feries, fmtJour } from '../../core/dates.js';
@@ -198,6 +198,11 @@ function usagesHtml(r) {
 
 function sectionBO(cfg) {
   const b = reglagesBO();
+  // Après la reprise, l'ancien outil n'est plus lu que pour signaler ses changements (étape 4).
+  if (repriseFaite(b)) {
+    return `<section class="card span-2" id="back-office"><header><h2>Outil back office</h2></header>
+      <p class="small bo-ancien-lien" style="margin:0">Repris dans AgenceManager le ${esc(new Date(b.migreLe).toLocaleDateString('fr-FR'))}. L’ancien outil n’est plus lu que pour signaler ses changements${b.actif ? '' : ' (lecture désactivée)'}.${b.actif && bo.message ? ` <span class="muted">${esc(bo.message)}</span>` : ''}</p></section>`;
+  }
   const eqBO = Object.entries(boEquipe());
   const am = equipe();
   const sugg = Object.fromEntries(proposerCorrespondances(boEquipe(), am).map(s => [s.boId, s]));
