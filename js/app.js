@@ -620,7 +620,8 @@ let plage = null;
 const PLAGE = el => ({ id: el.dataset.id, occ: el.dataset.occ || '', date: el.dataset.date, debut: el.dataset.debut });
 const cibleDrop = e => {
   const ev = e.target.closest?.('.ev[data-drag-plan]');
-  if (ev) return { ev };
+  // Le bloc saisi survole souvent sa propre position : on vise alors la colonne.
+  if (ev && !(ev.dataset.id === plage?.id && (ev.dataset.occ ?? '') === (plage?.occ ?? ''))) return { ev };
   const col = e.target.closest?.('.daycol[data-date]');
   if (col) return { col };
   const jour = e.target.closest?.('.week-allday [data-jour-date]');
