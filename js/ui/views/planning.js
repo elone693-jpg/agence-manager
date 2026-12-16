@@ -43,7 +43,7 @@ export function render() {
   const journee = x => {
     const { noms, bas, p } = infosJour(x);
     const sansHeure = toutes.filter(i => i.date === x && !i.debut);
-    return `<div>${noms ? `<div class="abs-line${bas ? ' low' : ''}" title="Présents : ${p.presents}/${p.effectif}">Absents : ${esc(noms)}</div>` : bas ? `<div class="abs-line low">Présents ${p.presents}/${p.effectif}</div>` : ''}
+    return `<div data-jour-date="${x}">${noms ? `<div class="abs-line${bas ? ' low' : ''}" title="Présents : ${p.presents}/${p.effectif}">Absents : ${esc(noms)}</div>` : bas ? `<div class="abs-line low">Présents ${p.presents}/${p.effectif}</div>` : ''}
       ${sansHeure.map(i => `<div class="ev-allday${i.externe ? ' ext' : ''}" style="--c:${esc(cat(i.tache.cat).couleur)}" ${attrOuvrir(i)}>${i.externe ? '📅 ' : i.statut === 'fait' ? '✓ ' : ''}${esc(i.tache.titre)}</div>`).join('')}</div>`;
   };
 
@@ -57,7 +57,8 @@ export function render() {
         const c = cat(i.tache.cat);
         const conflit = !i.externe && i.statut !== 'fait' && conflitsDe({ ...i.tache, key: i.key, id: i.id, date: i.date, debut: i.debut, fin: i.fin }).length > 0;
         const qui = (i.tache.collabs ?? []).map(id => nomCollab(id, true)).join(', ');
-        return `<div class="ev${i.statut === 'fait' ? ' done' : ''}${conflit ? ' conflict' : ''}${i.externe ? ' ext' : ''}" ${attrOuvrir(i)}
+        const glisser = i.externe ? '' : ` draggable="true" data-drag-plan data-date="${esc(i.date)}" data-debut="${esc(i.debut)}"`;
+        return `<div class="ev${i.statut === 'fait' ? ' done' : ''}${conflit ? ' conflict' : ''}${i.externe ? ' ext' : ''}" ${attrOuvrir(i)}${glisser}
           style="--c:${esc(c.couleur)};top:${((s - hMin * 60) / 60) * HOUR + 1}px;height:${Math.max(((e - s) / 60) * HOUR - 2, 20)}px;left:calc(${(col / cols) * 100}% + 2px);width:calc(${100 / cols}% - 4px)"
           title="${esc(`${i.tache.titre} · ${i.debut}–${i.fin}${qui ? ` · ${qui}` : ''}${conflit ? ' · conflit' : ''}`)}">
           <b>${i.externe ? '📅 ' : i.recurrent ? '↻ ' : ''}${esc(i.tache.titre)}</b><small>${esc(fmtHeure(i.debut))}${i.fin ? `–${esc(fmtHeure(i.fin))}` : ''}${qui ? ` · ${esc(qui)}` : ''}</small></div>`;
@@ -110,7 +111,7 @@ export function render() {
       ${jours.map(colonne).join('')}
     </div>
   </div>
-  <p class="tiny faint only-desktop" style="margin-top:8px">Cliquez dans une colonne pour créer une tâche à cette heure. Bordure rouge : conflit d’horaire ou collaborateur absent.</p>`;
+  <p class="tiny faint only-desktop" style="margin-top:8px">Cliquez dans une colonne pour créer une tâche à cette heure ; glissez une tâche pour la déplacer (sur la ligne « Journée » : sans heure), ou sur une autre pour les échanger. Bordure rouge : conflit d’horaire ou collaborateur absent.</p>`;
 }
 
 const attrOuvrir = i => (i.externe ? `data-act="ouvrir-rdv" data-id="${esc(i.id)}"` : `data-act="ouvrir-tache" data-id="${esc(i.id)}" data-occ="${i.recurrent ? esc(i.date) : ''}"`);

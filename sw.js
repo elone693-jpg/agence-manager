@@ -1,11 +1,11 @@
 // Service worker : l'app s'ouvre et fonctionne sans réseau. Changer VERSION à chaque mise en ligne.
-const VERSION = 'am-1.17.0';
+const VERSION = 'am-1.18.0';
 const FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/ui/ctx.js', 'js/ui/dom.js', 'js/ui/forms.js', 'js/ui/exemple.js',
   'js/ui/views/commun.js', 'js/ui/views/aujourdhui.js', 'js/ui/views/planning.js', 'js/ui/views/taches.js',
   'js/ui/views/equipe.js', 'js/ui/views/obligations.js', 'js/ui/views/avalider.js', 'js/ui/views/reglages.js',
-  'js/core/dates.js', 'js/core/store.js', 'js/core/defaults.js', 'js/core/agenda.js', 'js/core/equipe.js',
+  'js/core/dates.js', 'js/core/store.js', 'js/core/defaults.js', 'js/core/agenda.js', 'js/core/glisser.js', 'js/core/equipe.js',
   'js/core/obligations.js', 'js/core/ics.js', 'js/core/voix.js', 'js/core/agendaIphone.js', 'js/sync/github.js', 'js/sync/jumelage.js', 'js/ui/jumelage.js', 'js/vendor/qrcode.min.js', 'js/vendor/jsQR.js',
   'js/core/backoffice.js', 'js/core/planificateur.js', 'js/ui/planif.js', 'js/ui/views/planifier.js', 'js/core/consignes.js', 'js/core/recurrentes.js', 'js/core/rotation.js', 'js/core/conversionBO.js', 'js/core/bureaux.js', 'js/ui/ia.js',
   'js/core/boActions.js', 'js/core/boStats.js', 'js/core/saisieAbsences.js', 'js/ui/bo.js', 'js/ui/formsBO.js', 'js/ui/impressionBO.js', 'js/core/migrationBO.js',
