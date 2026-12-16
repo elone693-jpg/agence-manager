@@ -252,6 +252,41 @@ async function deplacerParBouton(page, selecteur) {
       await deplacerParBouton(mac, '.sem-ev.propose[data-k]');
       verifier(/Proposition déplacée/.test(await mac.locator('.toast').last().innerText()), 'pas de message de confirmation');
     });
+    // ---------- Planning : glisser-déposer des plages ----------
+    const dndPreparer = async page => {
+      await aller(page, 'planning');
+      await page.click('[data-act="semaine"][data-delta="7"]'); await page.waitForTimeout(250);
+      return page.evaluate(async () => {
+        const { store, ui } = await import('/js/ui/ctx.js');
+        const { addDays } = await import('/js/core/dates.js');
+        const mer = addDays(ui.semaine, 2), jeu = addDays(ui.semaine, 3);
+        const a = store.put('taches', { titre: 'DnD A', date: mer, debut: '10:00', fin: '11:00', statut: 'afaire', cat: 'admin', collabs: [] });
+        const b = store.put('taches', { titre: 'DnD B', date: jeu, debut: '15:00', fin: '15:30', statut: 'afaire', cat: 'admin', collabs: [] });
+        return { a, b, mer, jeu };
+      });
+    };
+    const lireTache = (page, id) => page.evaluate(async i => { const t = (await import('/js/ui/ctx.js')).store.get('taches', i); return `${t.date} ${t.debut}-${t.fin}`; }, id);
+    await etape('Mac : Planning, glisser une tâche à une autre heure et un autre jour, puis Annuler', async () => {
+      const { a, mer, jeu } = await dndPreparer(mac); await mac.waitForTimeout(250);
+      const bloc = mac.locator(`.ev[data-drag-plan][data-id="${a}"]`);
+      verifier(await bloc.count() === 1, 'bloc non glissable');
+      const hMin = Number(await mac.locator(`.daycol[data-date="${jeu}"]`).getAttribute('data-hmin'));
+      await bloc.dragTo(mac.locator(`.daycol[data-date="${jeu}"]`), { sourcePosition: { x: 10, y: 6 }, targetPosition: { x: 10, y: (13 - hMin) * 52 + 6 } });
+      await mac.waitForTimeout(300);
+      verifier(await lireTache(mac, a) === `${jeu} 13:00-14:00`, `tâche à ${await lireTache(mac, a)}`);
+      verifier(/Déplacé au .* à 13 h/.test(await mac.locator('.toast').last().innerText()), 'message de déplacement absent');
+      await mac.locator('.toast button').last().click(); await mac.waitForTimeout(300);
+      verifier(await lireTache(mac, a) === `${mer} 10:00-11:00`, 'Annuler n’a pas remis la tâche');
+    });
+    await etape('Mac : Planning, échanger deux tâches par glisser-déposer', async () => {
+      const { a, b, mer, jeu } = await dndPreparer(mac); await mac.waitForTimeout(250);
+      await mac.locator(`.ev[data-drag-plan][data-id="${a}"]`).dragTo(mac.locator(`.ev[data-drag-plan][data-id="${b}"]`));
+      await mac.waitForTimeout(300);
+      verifier(await lireTache(mac, a) === `${jeu} 15:00-16:00`, `A à ${await lireTache(mac, a)}`);
+      verifier(await lireTache(mac, b) === `${mer} 10:00-10:30`, `B à ${await lireTache(mac, b)}`);
+      verifier(/Échangé avec « DnD B »/.test(await mac.locator('.toast').last().innerText()), 'message d’échange absent');
+      verifier(!mac.erreurs.length, mac.erreurs.join(' | '));
+    });
     await etape('Mac : glisser un rendez-vous créé vers un autre jour, puis Annuler', async () => {
       await semaineAvecMoment(mac, '.sem-ev[data-id]');
       const ev = mac.locator('.sem-ev[data-id]').first();

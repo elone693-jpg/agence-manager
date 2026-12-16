@@ -455,3 +455,7 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
 .bo-tache { flex-wrap: nowrap; gap: 8px; align-items: center; }
 .bo-tache .bo-vol { width: 76px; flex: none; }
 .bo-tache.fait b { text-decoration: line-through; opacity: .7; }
+/* Planning : glisser-déposer d'une plage */
+.ev[data-drag-plan] { cursor: grab; }
+.daycol.survol-plage, .week-allday .survol-plage { background-color: color-mix(in srgb, var(--acc) 12%, transparent); }
+.ev.survol-plage { outline: 2px dashed var(--acc); outline-offset: 1px; }

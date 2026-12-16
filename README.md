@@ -98,6 +98,10 @@ node scripts/rappel.mjs chemin/vers/donnees.json 2026-12-18
 ```
 Contrôle : `tests/rappel.test.mjs` vérifie, pour chaque jour ouvré d'octobre 2026 à janvier 2027, que le rappel désigne les mêmes personnes que l'ancien outil.
 
+## Planning : glisser-déposer (Mac, version 1.18.0)
+
+Dans la grille de la semaine, glisser une tâche la déplace : à l'heure où l'on lâche le haut du bloc (au quart d'heure), même durée ; sur la ligne « Journée », elle devient sans heure. La lâcher sur une autre tâche échange leurs dates et heures, chacune gardant sa durée. Une tâche répétée ne bouge que pour ce jour-là. Les rendez-vous de l'iPhone ne se déplacent pas. Chaque dépôt affiche « Annuler » et signale un conflit (absence, chevauchement) sans l'empêcher. Calcul : `js/core/glisser.js`. Sur iPhone, rien ne change.
+
 ## Agenda de l'iPhone (dans les deux sens)
 
 **App → Calendrier.** Option *Réglages → Agenda de l'iPhone → Publier mes tâches et absences*. À chaque synchronisation, si quelque chose a changé, l'app republie un fichier `.ics` dans un **gist secret** de votre compte (non listé, lisible seulement avec son adresse). L'iPhone s'abonne une fois à ce lien (bouton *S'abonner sur cet appareil*) : le calendrier « AgenceManager » apparaît alors dans Calendrier, sur le Mac et sur l'Apple Watch, mis à jour selon le réglage *Nouvelles données* d'iOS (15 min à 1 h). La clé d'accès doit avoir l'autorisation **Gists** en lecture et écriture. Noms en initiales par défaut, aucun motif d'absence, rendez-vous importés jamais renvoyés.

@@ -33,9 +33,10 @@ import { etatObjectifs, franchis } from './core/objectifs.js';
 import { ia, initIA, interpreterConsignes } from './ui/ia.js';
 import { trierRegles, reconduire } from './core/consignes.js';
 import { deplacerOccurrence } from './core/recurrentes.js';
+import { heureDepuisY, planDeplacement, planEchange } from './core/glisser.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
-const VERSION = '1.17.0';
+const VERSION = '1.18.0';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -613,6 +614,65 @@ document.addEventListener('drop', e => {
   deposerSemaine(cible, jour.dataset.date);
 });
 document.addEventListener('dragend', () => { glisse = null; document.querySelectorAll('.sem-jour.survol').forEach(x => x.classList.remove('survol')); });
+
+// ---------- Planning : glisser une plage pour la déplacer, ou la déposer sur une autre pour les échanger (Mac) ----------
+let plage = null;
+const PLAGE = el => ({ id: el.dataset.id, occ: el.dataset.occ || '', date: el.dataset.date, debut: el.dataset.debut });
+const cibleDrop = e => {
+  const ev = e.target.closest?.('.ev[data-drag-plan]');
+  if (ev) return { ev };
+  const col = e.target.closest?.('.daycol[data-date]');
+  if (col) return { col };
+  const jour = e.target.closest?.('.week-allday [data-jour-date]');
+  return jour ? { jour } : null;
+};
+function appliquerPlan(plan, texte, ids) {
+  const avant = Object.keys(plan.patchs).map(id => store.get('taches', id));
+  let nouveaux = [];
+  store.lot(() => {
+    for (const [id, champs] of Object.entries(plan.patchs)) store.patch('taches', id, champs);
+    nouveaux = plan.nouvelles.map(t => store.put('taches', t));
+  });
+  const alertes = [...new Set([...ids, ...nouveaux].flatMap(id => { const t = store.get('taches', id); return t?.date && !t.rec?.freq ? conflitsDe(t).map(c => c.texte) : []; }))];
+  toast(alertes.length ? `${texte} · Attention : ${alertes.join(', ')}` : texte, { duree: alertes.length ? 7000 : 4000, action: 'Annuler', onAction: () => store.lot(() => {
+    for (const t of avant) { const { id, _t, _tf, ...champs } = t; store.put('taches', { id, ...champs }); }
+    for (const id of nouveaux) store.remove('taches', id);
+  }) });
+}
+document.addEventListener('dragstart', e => {
+  const el = e.target.closest?.('[data-drag-plan]');
+  if (!el) return;
+  plage = { ...PLAGE(el), prise: e.clientY - el.getBoundingClientRect().top };
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', el.dataset.id);
+});
+document.addEventListener('dragover', e => {
+  const c = plage && cibleDrop(e);
+  if (!c) return;
+  e.preventDefault();
+  const el = c.ev ?? c.col ?? c.jour;
+  document.querySelectorAll('.survol-plage').forEach(x => x !== el && x.classList.remove('survol-plage'));
+  el.classList.add('survol-plage');
+});
+document.addEventListener('drop', e => {
+  const c = plage && cibleDrop(e);
+  if (!c) return;
+  e.preventDefault();
+  const src = plage; plage = null;
+  document.querySelectorAll('.survol-plage').forEach(x => x.classList.remove('survol-plage'));
+  const carte = new Map(store.list('taches').map(t => [t.id, t]));
+  if (c.ev) {
+    const dst = PLAGE(c.ev);
+    const plan = planEchange(carte, src, dst);
+    if (plan) appliquerPlan(plan, `Échangé avec « ${store.get('taches', dst.id)?.titre ?? ''} »`, [src.id, dst.id]);
+    return;
+  }
+  const date = (c.col ?? c.jour).dataset.date ?? c.jour.dataset.jourDate;
+  const debut = c.col ? heureDepuisY(e.clientY - c.col.getBoundingClientRect().top - src.prise, Number(c.col.dataset.hmin)) : '';
+  const plan = planDeplacement(carte, src, { date, debut });
+  if (plan) appliquerPlan(plan, debut ? `Déplacé au ${fmtJour(date)} à ${fmtHeure(debut)}` : `Déplacé au ${fmtJour(date)} (journée)`, [src.id]);
+});
+document.addEventListener('dragend', () => { plage = null; document.querySelectorAll('.survol-plage').forEach(x => x.classList.remove('survol-plage')); });
 
 // ---------- Démarrage ----------
 // App Mac (artefact Claude installé) : réseau, menus, Dock ; rien sur le site web.
