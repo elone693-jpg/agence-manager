@@ -255,6 +255,8 @@ async function deplacerParBouton(page, selecteur) {
     // ---------- Planning : glisser-déposer des plages ----------
     const dndPreparer = async page => {
       await aller(page, 'planning');
+      // Toujours la semaine prochaine (pas de cumul d'un appel à l'autre, qui décalerait Planifier).
+      await page.click('[data-act="semaine"][data-delta="0"]'); await page.waitForTimeout(150);
       await page.click('[data-act="semaine"][data-delta="7"]'); await page.waitForTimeout(250);
       return page.evaluate(async () => {
         const { store, ui } = await import('/js/ui/ctx.js');
@@ -287,8 +289,31 @@ async function deplacerParBouton(page, selecteur) {
       verifier(/Échangé avec « DnD B »/.test(await mac.locator('.toast').last().innerText()), 'message d’échange absent');
       verifier(!mac.erreurs.length, mac.erreurs.join(' | '));
     });
+    await etape('Mac : Planning, décaler une tâche d’une demi-heure dans sa colonne (prise au milieu) ; tâche faite non glissable', async () => {
+      const { mer } = await dndPreparer(mac);
+      const { c, f } = await mac.evaluate(async d => {
+        const { store } = await import('/js/ui/ctx.js');
+        return { c: store.put('taches', { titre: 'DnD C', date: d, debut: '16:00', fin: '17:30', statut: 'afaire', cat: 'admin', collabs: [] }),
+          f: store.put('taches', { titre: 'DnD F', date: d, debut: '12:00', fin: '13:00', statut: 'fait', cat: 'admin', collabs: [] }) };
+      }, mer);
+      await mac.waitForTimeout(300);
+      const hMin = Number(await mac.locator(`.daycol[data-date="${mer}"]`).getAttribute('data-hmin'));
+      // Bloc centré d'abord : sinon Playwright fait défiler la page entre l'appui et le dragstart.
+      await mac.locator(`.ev[data-id="${c}"]`).evaluate(x => x.scrollIntoView({ block: 'center' }));
+      await mac.locator(`.ev[data-drag-plan][data-id="${c}"]`).dragTo(mac.locator(`.daycol[data-date="${mer}"]`),
+        { sourcePosition: { x: 10, y: 40 }, targetPosition: { x: 10, y: (16 - hMin) * 52 + 40 + 26 } });
+      await mac.waitForTimeout(300);
+      verifier(await lireTache(mac, c) === `${mer} 16:30-18:00`, `tâche à ${await lireTache(mac, c)}`);
+      verifier(await mac.locator(`.ev[data-id="${f}"]`).count() === 1, 'tâche faite absente');
+      verifier(await mac.locator(`.ev[data-drag-plan][data-id="${f}"]`).count() === 0, 'tâche faite glissable');
+    });
     await etape('Mac : glisser un rendez-vous créé vers un autre jour, puis Annuler', async () => {
-      await semaineAvecMoment(mac, '.sem-ev[data-id]');
+      // Rendez-vous créé dans la semaine affichée : l'exemple est recalé sur la semaine en cours, alors que
+      // Planifier s'ouvre sur le mois suivant en fin de mois (le test échouait selon la date du jour).
+      await semaineAvecMoment(mac, '.sem-ev');
+      const lundi = await mac.locator('.sem-jour').first().getAttribute('data-date');
+      await mac.evaluate(async d => { const { store } = await import('/js/ui/ctx.js'); store.put('taches', { titre: 'Double écoute', cat: 'coaching', oblig: 'coaching', date: d, debut: '09:00', fin: '10:00', statut: 'afaire', collabs: [] }); }, lundi);
+      await mac.waitForTimeout(300);
       const ev = mac.locator('.sem-ev[data-id]').first();
       const id = await ev.getAttribute('data-id');
       const depart = await ev.evaluate(e => e.closest('.sem-jour').dataset.date);
@@ -459,6 +484,10 @@ async function deplacerParBouton(page, selecteur) {
       await aller(iphone, 'planning');
       await iphone.click('[data-act="vue-planning"][data-v="jour"]'); await iphone.waitForTimeout(200);
       verifier(await iphone.locator('.daystrip button').count() === 7, 'barre des 7 jours absente');
+      await iphone.evaluate(async () => { const { store, ui } = await import('/js/ui/ctx.js'); store.put('taches', { titre: 'Glisser iPhone', date: ui.jour, debut: '10:00', fin: '11:00', statut: 'afaire', cat: 'admin', collabs: [] }); });
+      await iphone.waitForTimeout(300);
+      verifier(await iphone.locator('.ev').filter({ hasText: 'Glisser iPhone' }).count() === 1, 'tâche du jour absente de la grille');
+      verifier(await iphone.locator('[data-drag-plan]').count() === 0, 'blocs glissables sur iPhone');
       await iphone.click('[data-act="vue-planning"][data-v="semaine"]'); await iphone.waitForTimeout(200);
     });
     await etape('iPhone : semaine de Planifier, déplacer une proposition (⇄ puis Déplacer ici)', async () => {

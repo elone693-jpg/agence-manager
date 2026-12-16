@@ -57,7 +57,7 @@ export function render() {
         const c = cat(i.tache.cat);
         const conflit = !i.externe && i.statut !== 'fait' && conflitsDe({ ...i.tache, key: i.key, id: i.id, date: i.date, debut: i.debut, fin: i.fin }).length > 0;
         const qui = (i.tache.collabs ?? []).map(id => nomCollab(id, true)).join(', ');
-        const glisser = i.externe ? '' : ` draggable="true" data-drag-plan data-date="${esc(i.date)}" data-debut="${esc(i.debut)}"`;
+        const glisser = i.externe || i.statut === 'fait' || mobile() ? '' : ` draggable="true" data-drag-plan data-date="${esc(i.date)}" data-debut="${esc(i.debut)}"`;
         return `<div class="ev${i.statut === 'fait' ? ' done' : ''}${conflit ? ' conflict' : ''}${i.externe ? ' ext' : ''}" ${attrOuvrir(i)}${glisser}
           style="--c:${esc(c.couleur)};top:${((s - hMin * 60) / 60) * HOUR + 1}px;height:${Math.max(((e - s) / 60) * HOUR - 2, 20)}px;left:calc(${(col / cols) * 100}% + 2px);width:calc(${100 / cols}% - 4px)"
           title="${esc(`${i.tache.titre} · ${i.debut}–${i.fin}${qui ? ` · ${qui}` : ''}${conflit ? ' · conflit' : ''}`)}">
