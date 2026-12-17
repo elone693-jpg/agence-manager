@@ -4,7 +4,7 @@ import { store, equipe, equipeActive, cat, conflitsDe, today, nomCollab, reglage
 import { boActif } from './bo.js';
 import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie, terminerLaVeille } from '../core/saisieAbsences.js';
 import { esc, ouvrirDialogue, toast, confirmer, telecharger, ICONES } from './dom.js';
-import { STATUTS, PRIOS, FREQS, instances } from '../core/agenda.js';
+import { STATUTS, PRIOS, FREQS, instances, JOURS_MAX, joursTache, decalerOuvres } from '../core/agenda.js';
 import { TYPES_ABSENCE } from '../core/defaults.js';
 import { fmtLong, fmtJour, toMin, toHHMM } from '../core/dates.js';
 import { buildIcs } from '../core/ics.js';
@@ -45,6 +45,7 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
         <label class="field f-6"><span>Titre</span><input type="text" name="titre" value="${esc(t.titre)}" required autofocus placeholder="Ex. Double écoute"></label>
         <label class="field f-3"><span>Catégorie</span><select name="cat">${opts(store.categories(), t.cat)}</select></label>
         <label class="field f-3"><span>Date <span class="faint">(vide = à planifier)</span></span><input type="date" name="date" value="${esc(t.date)}"></label>
+        <label class="field f-3" data-au><span>Dernier jour (inclus) <span class="faint">(${JOURS_MAX} jours ouvrés au plus)</span></span><input type="date" name="au" value="${esc(t.au ?? '')}"></label>
         <label class="field f-2"><span>Début</span><input type="time" name="debut" value="${esc(t.debut)}" step="300"></label>
         <label class="field f-2"><span>Fin</span><input type="time" name="fin" value="${esc(t.fin)}" step="300"></label>
         <label class="field f-2"><span>Priorité</span><select name="prio">${opts(PRIOS, t.prio)}</select></label>
@@ -80,13 +81,14 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
       const suiviVisible = () => collabs.size >= 2 && !f.elements.freq.value;
       const majGroupe = () => {
         dlg.querySelector('[data-retire-bo]').hidden = !f.elements.date.value || !!f.elements.freq.value;
+        dlg.querySelector('[data-au]').hidden = !!f.elements.freq.value;
         const noms = new Map(equipe().map(c => [c.id, nomComplet(c)]));
         dlg.querySelector('#t-suivi').innerHTML = suiviVisible() ? `<div class="stack" style="margin-top:6px"><span class="small muted" style="font-weight:600">Suivi par personne</span>
           <div class="row" style="flex-wrap:wrap;gap:4px 12px">${[...collabs].map(c => `<label class="check"><input type="checkbox" name="faitPar" value="${esc(c)}" ${faitPar.has(c) ? 'checked' : ''}> ${esc(noms.get(c) ?? c)}</label>`).join('')}</div></div>` : '';
       };
       const lireForm = () => {
         const v = Object.fromEntries(new FormData(f));
-        return { ...t, titre: v.titre.trim(), cat: v.cat, date: v.date, debut: v.debut, fin: v.fin, prio: v.prio, statut: v.statut,
+        return { ...t, titre: v.titre.trim(), cat: v.cat, date: v.date, au: v.au && v.date && v.au > v.date && !v.freq ? v.au : undefined, debut: v.debut, fin: v.fin, prio: v.prio, statut: v.statut,
           notes: v.notes, oblig: v.oblig || undefined, collabs: [...collabs], retireBO: v.retireBO === 'on' && !v.freq && v.date ? true : undefined,
           faitPar: suiviVisible() ? [...faitPar] : undefined,
           rec: v.freq ? { freq: v.freq, ...(v.jusqu ? { jusqu: v.jusqu } : {}) } : undefined, id: existante ? id : undefined };
@@ -122,6 +124,11 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
         if (!v.titre) return toast('Le titre est obligatoire.');
         if (v.debut && v.fin && toMin(v.fin) <= toMin(v.debut)) return toast('La fin doit être après le début.');
         if (v.rec && !v.date) return toast('Une tâche répétée a besoin d’une date de départ.');
+        const auSaisi = f.elements.au.value;
+        if (auSaisi && !v.rec && v.date && auSaisi < v.date) return toast('Le dernier jour doit être après la date.');
+        const jours = v.au ? joursTache({ date: v.date, au: v.au }) : [];
+        if (jours.length === JOURS_MAX && decalerOuvres(jours.at(-1), 1) <= v.au) return toast(`${JOURS_MAX} jours ouvrés au plus : faites plusieurs tâches.`);
+        if (!v.au) delete v.au;
         if (!v.debut) v.fin = '';
         if (v.faitPar) Object.assign(v, statutGroupe({ statut: v.statut, ancien: existante?.statut ?? 'afaire', faitPar: v.faitPar, collabs: v.collabs }));
         else delete v.faitPar;

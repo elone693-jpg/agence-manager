@@ -98,6 +98,10 @@ node scripts/rappel.mjs chemin/vers/donnees.json 2026-12-18
 ```
 Contrôle : `tests/rappel.test.mjs` vérifie, pour chaque jour ouvré d'octobre 2026 à janvier 2027, que le rappel désigne les mêmes personnes que l'ancien outil.
 
+## Tâches sur plusieurs jours (version 1.20.0)
+
+Dans la fiche tâche, « Dernier jour (inclus) » étend une tâche non répétée sur plusieurs jours ouvrés consécutifs (5 au plus, week-end sauté : du vendredi au lundi = 2 jours), aux mêmes horaires chaque jour. Le Planning montre un bloc par jour (« 1/2 », « 2/2 ») ; glisser le bloc d'un jour déplace toute la tâche, ce jour-là arrivant sur la cible. Avec « Formation : retirer du back office », les participants sont absents chaque jour. La tâche garde un seul statut ; une obligation suivie compte à la date du premier jour. Les jours fériés ne sont pas sautés.
+
 ## Tâches groupées et formations (version 1.19.0)
 
 Une tâche peut concerner plusieurs collaborateurs (pastilles de la fiche tâche). Pour une formation, cochez « Formation : retirer du back office » : chaque collaborateur coché est compté absent (type Formation) le jour de la tâche, le matin si elle finit à 13 h au plus tard, l'après-midi si elle commence à 13 h ou après, la journée sinon. Ces absences ne sont pas saisies à part : elles suivent la tâche (déplacée, supprimée ou annulée, elles bougent ou disparaissent avec elle) et apparaissent dans Équipe, Présence, le back office, le rappel de 17 h et les heures de formation DDA (durée de la plage). Une formation d'une journée sans horaire compte 7 h. La saisie en masse signale en doublon une absence déjà posée par une tâche groupée. Pas de retrait pour une tâche répétée.

@@ -351,6 +351,35 @@ async function deplacerParBouton(page, selecteur) {
       verifier(sansDate.date === '' && sansDate.retireBO === undefined, `retireBO resté : ${sansDate.retireBO}`);
       verifier(!mac.erreurs.length, mac.erreurs.join(' | '));
     });
+    await etape('Mac : tâche sur deux jours (mêmes horaires), puis glisser le 2e jour', async () => {
+      await aller(mac, 'planning');
+      await mac.click('[data-act="semaine"][data-delta="0"]'); await mac.waitForTimeout(150);
+      await mac.click('[data-act="semaine"][data-delta="7"]'); await mac.waitForTimeout(250);
+      const { mar, mer, jeu } = await mac.evaluate(async () => {
+        const { ui } = await import('/js/ui/ctx.js'); const { addDays } = await import('/js/core/dates.js');
+        const mar = addDays(ui.semaine, 1);
+        (await import('/js/ui/forms.js')).ouvrirTache({ preset: { date: mar } });
+        return { mar, mer: addDays(ui.semaine, 2), jeu: addDays(ui.semaine, 3) };
+      });
+      const f = mac.locator('#f-tache');
+      await f.locator('[name="titre"]').fill('Séminaire deux jours');
+      verifier(await f.locator('[name="au"]').count() === 1, 'champ « Dernier jour » absent');
+      await f.locator('[name="au"]').fill(mer);
+      await f.locator('[name="debut"]').fill('09:00'); await f.locator('[name="fin"]').fill('11:00');
+      await mac.locator('button[form="f-tache"]').click(); await mac.waitForTimeout(400);
+      const id = await mac.evaluate(async () => (await import('/js/ui/ctx.js')).store.list('taches').find(x => x.titre === 'Séminaire deux jours').id);
+      const blocs = mac.locator(`.ev[data-id="${id}"]`);
+      verifier(await blocs.count() === 2, `${await blocs.count()} bloc(s) au lieu de 2`);
+      verifier(/1\/2/.test(await blocs.nth(0).innerText()) && /2\/2/.test(await blocs.nth(1).innerText()), 'numéro du jour absent');
+      const second = mac.locator(`.ev[data-drag-plan][data-id="${id}"][data-date="${mer}"]`);
+      await second.evaluate(x => x.scrollIntoView({ block: 'center' }));
+      const hMin = Number(await mac.locator(`.daycol[data-date="${jeu}"]`).getAttribute('data-hmin'));
+      await second.dragTo(mac.locator(`.daycol[data-date="${jeu}"]`), { sourcePosition: { x: 10, y: 6 }, targetPosition: { x: 10, y: (9 - hMin) * 52 + 6 } });
+      await mac.waitForTimeout(300);
+      const t = await mac.evaluate(async i => (await import('/js/ui/ctx.js')).store.get('taches', i), id);
+      verifier(t.date === mer && t.au === jeu && t.debut === '09:00', `après glisser : ${t.date} → ${t.au} ${t.debut}`);
+      verifier(!mac.erreurs.length, mac.erreurs.join(' | '));
+    });
     await etape('Mac : glisser un rendez-vous créé vers un autre jour, puis Annuler', async () => {
       // Rendez-vous créé dans la semaine affichée : l'exemple est recalé sur la semaine en cours, alors que
       // Planifier s'ouvre sur le mois suivant en fin de mois (le test échouait selon la date du jour).
