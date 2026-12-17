@@ -1,6 +1,7 @@
 import { esc } from '../dom.js';
 import { cat, nomCollab, store } from '../ctx.js';
 import { fmtJour, fmtHeure } from '../../core/dates.js';
+import { basculeGroupe } from '../../core/groupe.js';
 import { ICONES } from '../dom.js';
 
 // Ligne de liste pour une instance de tâche (ou une tâche sans date).
@@ -39,7 +40,6 @@ export function basculerFait(id, occ) {
     occs[occ] = { ...occs[occ], statut: etait ? 'afaire' : 'fait' };
     store.patch('taches', id, { occ: occs });
   } else {
-    const fait = t.statut === 'fait';
-    store.patch('taches', id, { statut: fait ? 'afaire' : 'fait', faitLe: fait ? undefined : new Date().toISOString().slice(0, 10) });
+    store.patch('taches', id, basculeGroupe(t, new Date().toISOString().slice(0, 10)));
   }
 }

@@ -8,7 +8,7 @@ import { STATUTS, PRIOS, FREQS, instances } from '../core/agenda.js';
 import { TYPES_ABSENCE } from '../core/defaults.js';
 import { fmtLong, fmtJour, toMin, toHHMM } from '../core/dates.js';
 import { buildIcs } from '../core/ics.js';
-import { statutGroupe } from '../core/groupe.js';
+import { statutGroupe, suiviInitial } from '../core/groupe.js';
 import { nomComplet } from '../core/equipe.js';
 import { AVATARS, teinteCollab } from './palette.js';
 
@@ -75,7 +75,7 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
     onMount: (dlg, fermer) => {
       const f = dlg.querySelector('#f-tache');
       const collabs = new Set(t.collabs ?? []);
-      const faitPar = new Set(t.faitPar ?? []);
+      const faitPar = new Set(suiviInitial(t));
       // Retrait du back office et suivi par personne : tâche datée, non répétée ; suivi à partir de 2 collaborateurs.
       const suiviVisible = () => collabs.size >= 2 && !f.elements.freq.value;
       const majGroupe = () => {
