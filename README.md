@@ -98,6 +98,12 @@ node scripts/rappel.mjs chemin/vers/donnees.json 2026-12-18
 ```
 Contrôle : `tests/rappel.test.mjs` vérifie, pour chaque jour ouvré d'octobre 2026 à janvier 2027, que le rappel désigne les mêmes personnes que l'ancien outil.
 
+## Tâches groupées et formations (version 1.19.0)
+
+Une tâche peut concerner plusieurs collaborateurs (pastilles de la fiche tâche). Pour une formation, cochez « Formation : retirer du back office » : chaque collaborateur coché est compté absent (type Formation) le jour de la tâche, le matin si elle finit à 13 h au plus tard, l'après-midi si elle commence à 13 h ou après, la journée sinon. Ces absences ne sont pas saisies à part : elles suivent la tâche (déplacée, supprimée ou annulée, elles bougent ou disparaissent avec elle) et apparaissent dans Équipe, Présence, le back office, le rappel de 17 h et les heures de formation DDA (durée de la plage). Pas de retrait pour une tâche répétée.
+
+À partir de deux collaborateurs, la fiche montre « Suivi par personne » : une case par participant. Tous cochés, la tâche passe Terminé ; les obligations suivies ne comptent la tâche que pour les personnes cochées.
+
 ## Planning : glisser-déposer (Mac, version 1.18.0)
 
 Dans la grille de la semaine, glisser une tâche la déplace : à l'heure où l'on lâche le haut du bloc (au quart d'heure), même durée ; sur la ligne « Journée », elle devient sans heure. La lâcher sur une autre tâche échange leurs dates et heures, chacune gardant sa durée. Une tâche répétée ne bouge que pour ce jour-là. Les rendez-vous de l'iPhone ne se déplacent pas. Chaque dépôt affiche « Annuler » et signale un conflit (absence, chevauchement) sans l'empêcher. Calcul : `js/core/glisser.js`. Sur iPhone, rien ne change.

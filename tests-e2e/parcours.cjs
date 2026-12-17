@@ -307,6 +307,44 @@ async function deplacerParBouton(page, selecteur) {
       verifier(await mac.locator(`.ev[data-id="${f}"]`).count() === 1, 'tâche faite absente');
       verifier(await mac.locator(`.ev[data-drag-plan][data-id="${f}"]`).count() === 0, 'tâche faite glissable');
     });
+    await etape('Mac : tâche groupée, formation retirée du back office et suivi par personne', async () => {
+      await aller(mac, 'planning');
+      const { jour, c1, c2 } = await mac.evaluate(async () => {
+        const { today, equipeActive, absencesSur } = await import('/js/ui/ctx.js');
+        const { addDays, mondayOf } = await import('/js/core/dates.js');
+        // Deux collaborateurs présents ce jour-là (l'exemple contient des congés).
+        const absents = new Set(absencesSur(addDays(mondayOf(today()), 8)).map(a => a.collab));
+        const [x, y] = equipeActive().filter(c => !absents.has(c.id));
+        (await import('/js/ui/forms.js')).ouvrirTache({ preset: { date: addDays(mondayOf(today()), 8) } });
+        return { jour: addDays(mondayOf(today()), 8), c1: x.id, c2: y.id };
+      });
+      const f = mac.locator('#f-tache');
+      await f.locator('[name="titre"]').fill('Formation groupée');
+      await f.locator('[name="debut"]').fill('09:00'); await f.locator('[name="fin"]').fill('12:00');
+      await f.locator(`[data-collab="${c1}"]`).click(); await f.locator(`[data-collab="${c2}"]`).click();
+      verifier(await f.locator('[name="retireBO"]').count() === 1, 'case « retirer du back office » absente');
+      await f.locator('[name="retireBO"]').check();
+      verifier(!/absent/i.test(await mac.locator('#t-conflits').innerText()), 'la tâche se signale en conflit avec ses propres absences');
+      await mac.locator('button[form="f-tache"]').click(); await mac.waitForTimeout(300);
+      const lire = () => mac.evaluate(async d => {
+        const { store, absences } = await import('/js/ui/ctx.js');
+        const t = store.list('taches').find(x => x.titre === 'Formation groupée');
+        return { t, abs: absences().filter(a => a.source === 'tache' && a.tache === t.id && a.du === d) };
+      }, jour);
+      let { t, abs } = await lire();
+      verifier(abs.length === 2 && abs.every(a => a.portionDebut === 'matin' && a.type === 'formation'), `absences calculées : ${JSON.stringify(abs)}`);
+      await mac.evaluate(async id => (await import('/js/ui/forms.js')).ouvrirTache({ id }), t.id);
+      verifier(await mac.locator('#t-suivi input[type="checkbox"]').count() === 2, 'suivi par personne absent');
+      verifier(!/absent/i.test(await mac.locator('#t-conflits').innerText()), 'conflit avec ses propres absences (fiche rouverte)');
+      for (const c of [c1, c2]) await mac.locator(`#t-suivi input[value="${c}"]`).check();
+      await mac.locator('button[form="f-tache"]').click(); await mac.waitForTimeout(300);
+      ({ t } = await lire());
+      verifier(t.statut === 'fait' && t.faitPar.length === 2, `statut ${t.statut}, faitPar ${JSON.stringify(t.faitPar)}`);
+      await mac.evaluate(async id => (await import('/js/ui/forms.js')).ouvrirAbsence({ id }), `tache:${t.id}:${c1}`);
+      verifier((await mac.locator('.dlg-head h2').last().innerText()) === 'Modifier la tâche', 'l’absence liée n’ouvre pas la tâche');
+      await mac.locator('[data-close]').first().click(); await mac.waitForTimeout(200);
+      verifier(!mac.erreurs.length, mac.erreurs.join(' | '));
+    });
     await etape('Mac : glisser un rendez-vous créé vers un autre jour, puis Annuler', async () => {
       // Rendez-vous créé dans la semaine affichée : l'exemple est recalé sur la semaine en cours, alors que
       // Planifier s'ouvre sur le mois suivant en fin de mois (le test échouait selon la date du jour).

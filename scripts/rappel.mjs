@@ -15,6 +15,7 @@ import { Store } from '../js/core/store.js';
 import { DEFAUT_REGLAGES } from '../js/core/defaults.js';
 import { moiDe, nomComplet } from '../js/core/equipe.js';
 import { entreeRotation, calculerRotation, dutyIds } from '../js/core/rotation.js';
+import { absencesDeTaches } from '../js/core/groupe.js';
 import { joursARisque } from '../js/core/bureaux.js';
 import { progression } from '../js/core/boStats.js';
 import { addDays, dow, fmtCourt, nomJour, todayISO } from '../js/core/dates.js';
@@ -37,7 +38,7 @@ export function composerRappel(data, aujourdhui, { maintenant = Date.now(), lien
   const collabs = store.list('equipe');
   const parId = col => Object.fromEntries(store.list(col).map(({ id, ...v }) => [id, v]));
   const entree = entreeRotation({
-    collabs, absences: store.list('absences'), boAffectations: parId('boAffectations'), boOrdres: parId('boOrdres'),
+    collabs, absences: [...store.list('absences'), ...absencesDeTaches(store.list('taches'))], boAffectations: parId('boAffectations'), boOrdres: parId('boOrdres'),
     boCalendrier: parId('boCalendrier'), reglagesBO: R, moi: moiDe(reglages, collabs), coupure: R.coupure ?? '',
   });
   if (!entree.equipe.length) return { envoyer: false, raison: 'personne dans la rotation du back office' };

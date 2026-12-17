@@ -111,3 +111,9 @@ test('ligne de commande : dépôt illisible, repli sur la copie de l’app Mac, 
   assert.equal(vide.envoyer, false);
   assert.match(vide.raison, /illisible/);
 });
+
+test('rappel : une formation groupée (tâche « retirer du back office ») retire ses participants', () => {
+  const qui = composerRappel(donnees(), '2026-12-14', opts).qui[0];
+  const r = composerRappel(donnees(s => s.put('taches', { id: 'fg', titre: 'Formation', date: '2026-12-15', debut: '', fin: '', collabs: [qui], retireBO: true, statut: 'afaire' })), '2026-12-14', opts);
+  assert.ok(!r.qui.includes(qui));
+});

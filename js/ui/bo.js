@@ -4,6 +4,7 @@
 import { store, moi, reglagesBO } from './ctx.js';
 import { entreeRotation, calculerRotation, portionService } from '../core/rotation.js';
 import { repriseFaite } from '../core/migrationBO.js';
+import { absencesDeTaches } from '../core/groupe.js';
 
 // Écrans visibles seulement une fois les données du back office reprises (étape 3 : migration).
 export const boActif = () => !!reglagesBO().migreLe;
@@ -13,7 +14,7 @@ store.onChange(() => { cache = new Map(); entree = null; });
 
 export function entreeBO() {
   entree ??= entreeRotation({
-    collabs: store.list('equipe'), absences: store.list('absences'),
+    collabs: store.list('equipe'), absences: [...store.list('absences'), ...absencesDeTaches(store.list('taches'))],
     boAffectations: Object.fromEntries(store.list('boAffectations').map(({ id, ...v }) => [id, v])),
     boOrdres: Object.fromEntries(store.list('boOrdres').map(({ id, ...v }) => [id, v])),
     boCalendrier: Object.fromEntries(store.list('boCalendrier').map(({ id, ...v }) => [id, v])),

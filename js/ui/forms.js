@@ -8,6 +8,7 @@ import { STATUTS, PRIOS, FREQS, instances } from '../core/agenda.js';
 import { TYPES_ABSENCE } from '../core/defaults.js';
 import { fmtLong, fmtJour, toMin, toHHMM } from '../core/dates.js';
 import { buildIcs } from '../core/ics.js';
+import { statutGroupe } from '../core/groupe.js';
 import { nomComplet } from '../core/equipe.js';
 import { AVATARS, teinteCollab } from './palette.js';
 
@@ -50,6 +51,9 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
       </div>
       <div class="stack"><span class="small muted" style="font-weight:600">Collaborateurs concernés</span>
         <div class="chips" id="t-collabs">${equipeActive().map(c => `<button type="button" class="chip" data-collab="${c.id}" aria-pressed="${t.collabs?.includes(c.id)}"><span class="dot" style="--c:${esc(teinteCollab(c.couleur))}"></span>${esc(nomComplet(c))}</button>`).join('') || '<span class="small faint">Ajoutez votre équipe dans l’onglet Équipe.</span>'}</div>
+        <label class="check" data-retire-bo><input type="checkbox" name="retireBO" ${t.retireBO ? 'checked' : ''}> Formation : retirer du back office
+          <span class="tiny faint">(les collaborateurs cochés sont absents « Formation » sur cette plage)</span></label>
+        <div id="t-suivi"></div>
       </div>
       <div class="fields">
         <label class="field f-2"><span>Statut</span><select name="statut">${opts(STATUTS, t.statut)}</select></label>
@@ -71,10 +75,20 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
     onMount: (dlg, fermer) => {
       const f = dlg.querySelector('#f-tache');
       const collabs = new Set(t.collabs ?? []);
+      const faitPar = new Set(t.faitPar ?? []);
+      // Retrait du back office et suivi par personne : tâche datée, non répétée ; suivi à partir de 2 collaborateurs.
+      const suiviVisible = () => collabs.size >= 2 && !f.elements.freq.value;
+      const majGroupe = () => {
+        dlg.querySelector('[data-retire-bo]').hidden = !f.elements.date.value || !!f.elements.freq.value;
+        const noms = new Map(equipe().map(c => [c.id, nomComplet(c)]));
+        dlg.querySelector('#t-suivi').innerHTML = suiviVisible() ? `<div class="stack" style="margin-top:6px"><span class="small muted" style="font-weight:600">Suivi par personne</span>
+          <div class="row" style="flex-wrap:wrap;gap:4px 12px">${[...collabs].map(c => `<label class="check"><input type="checkbox" name="faitPar" value="${esc(c)}" ${faitPar.has(c) ? 'checked' : ''}> ${esc(noms.get(c) ?? c)}</label>`).join('')}</div></div>` : '';
+      };
       const lireForm = () => {
         const v = Object.fromEntries(new FormData(f));
         return { ...t, titre: v.titre.trim(), cat: v.cat, date: v.date, debut: v.debut, fin: v.fin, prio: v.prio, statut: v.statut,
-          notes: v.notes, oblig: v.oblig || undefined, collabs: [...collabs],
+          notes: v.notes, oblig: v.oblig || undefined, collabs: [...collabs], retireBO: v.retireBO === 'on' && !v.freq ? true : undefined,
+          faitPar: suiviVisible() ? [...faitPar] : undefined,
           rec: v.freq ? { freq: v.freq, ...(v.jusqu ? { jusqu: v.jusqu } : {}) } : undefined, id: existante ? id : undefined };
       };
       const majConflits = () => {
@@ -87,6 +101,8 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
           const fin = f.elements.fin; const d = toMin(e.target.value);
           if (!fin.value || toMin(fin.value) <= d) fin.value = toHHMM(Math.min(d + (cat(f.elements.cat.value).duree ?? 60), 23 * 60 + 55));
         }
+        if (e.target.name === 'faitPar') e.target.checked ? faitPar.add(e.target.value) : faitPar.delete(e.target.value);
+        if (['date', 'freq'].includes(e.target.name)) majGroupe();
         majConflits();
       });
       dlg.querySelector('#t-collabs').addEventListener('click', e => {
@@ -94,8 +110,10 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
         const c = b.dataset.collab;
         collabs.has(c) ? collabs.delete(c) : collabs.add(c);
         b.setAttribute('aria-pressed', collabs.has(c));
+        majGroupe();
         majConflits();
       });
+      majGroupe();
       majConflits();
 
       f.addEventListener('submit', e => {
@@ -105,6 +123,9 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
         if (v.debut && v.fin && toMin(v.fin) <= toMin(v.debut)) return toast('La fin doit être après le début.');
         if (v.rec && !v.date) return toast('Une tâche répétée a besoin d’une date de départ.');
         if (!v.debut) v.fin = '';
+        if (v.faitPar) Object.assign(v, statutGroupe({ statut: v.statut, ancien: existante?.statut ?? 'afaire', faitPar: v.faitPar, collabs: v.collabs }));
+        else delete v.faitPar;
+        if (!v.retireBO) delete v.retireBO;
         if (v.statut === 'fait' && existante?.statut !== 'fait') v.faitLe = today();
         if (!v.rec) delete v.rec;
         if (!v.oblig) delete v.oblig;
@@ -151,6 +172,8 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
 
 // ---------- Absence ----------
 export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
+  // Absence calculée depuis une tâche groupée (formation) : elle se modifie par la tâche.
+  if (id?.startsWith('tache:')) return ouvrirTache({ id: id.split(':')[1] });
   if (id?.startsWith('bo:')) {
     return toast('Absence saisie dans l’outil back office : modifiez-la là-bas.', { action: 'Ouvrir', onAction: () => window.open(reglagesBO().page, '_blank', 'noopener') });
   }
