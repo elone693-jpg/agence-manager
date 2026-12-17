@@ -61,7 +61,7 @@ export function render() {
         return `<div class="ev${i.statut === 'fait' ? ' done' : ''}${conflit ? ' conflict' : ''}${i.externe ? ' ext' : ''}" ${attrOuvrir(i)}${glisser}
           style="--c:${esc(c.couleur)};top:${((s - hMin * 60) / 60) * HOUR + 1}px;height:${Math.max(((e - s) / 60) * HOUR - 2, 20)}px;left:calc(${(col / cols) * 100}% + 2px);width:calc(${100 / cols}% - 4px)"
           title="${esc(`${i.tache.titre} · ${i.debut}–${i.fin}${qui ? ` · ${qui}` : ''}${conflit ? ' · conflit' : ''}`)}">
-          <b>${i.externe ? '📅 ' : i.recurrent ? '↻ ' : ''}${esc(i.tache.titre)}</b><small>${esc(fmtHeure(i.debut))}${i.fin ? `–${esc(fmtHeure(i.fin))}` : ''}${qui ? ` · ${esc(qui)}` : ''}</small></div>`;
+          <b>${i.externe ? '📅 ' : i.recurrent ? '↻ ' : ''}${esc(i.tache.titre)}${i.jours ? ` <span class="faint">${i.jour}/${i.jours}</span>` : ''}</b><small>${esc(fmtHeure(i.debut))}${i.fin ? `–${esc(fmtHeure(i.fin))}` : ''}${qui ? ` · ${esc(qui)}` : ''}</small></div>`;
       }).join('')}</div>`;
   };
 
