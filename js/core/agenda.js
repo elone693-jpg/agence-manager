@@ -1,10 +1,11 @@
 // Tâches et occurrences de tâches récurrentes.
-// Une tâche : { titre, cat, date, debut, fin, collabs[], statut, prio, notes, rec?, occ?, oblig? }
+// Une tâche : { titre, cat, date, au?, debut, fin, collabs[], statut, prio, notes, rec?, occ?, oblig? }
+//   au = dernier jour (inclus) d'une tâche non répétée sur plusieurs jours ouvrés, mêmes horaires chaque jour.
 //   date '' = « à planifier » ; debut '' = sans horaire.
 //   rec = { freq: 'hebdo' | '2sem' | 'mensuel', jusqu?: 'AAAA-MM-JJ' }
 //   occ = { 'AAAA-MM-JJ': { statut?, annule? } } : état propre à une occurrence.
 
-import { addDays, addMonths, diffDays, toMin } from './dates.js';
+import { addDays, addMonths, diffDays, toMin, dow } from './dates.js';
 
 export const STATUTS = [
   { id: 'afaire', nom: 'À faire' },
@@ -24,10 +25,29 @@ export const FREQS = [
   { id: 'mensuel', nom: 'Chaque mois' },
 ];
 
+export const JOURS_MAX = 5;
+const ouvre = d => dow(d) < 5;
+
+// n jours ouvrés (lundi-vendredi) après d (avant si n < 0).
+export function decalerOuvres(d, n) {
+  let x = d;
+  for (let k = 0; k < Math.abs(n);) { x = addDays(x, Math.sign(n)); if (ouvre(x)) k++; }
+  return x;
+}
+
+// Jours d'une tâche non répétée : ouvrés de date à au (inclus), JOURS_MAX au plus ; [date] sans au.
+export function joursTache(t) {
+  if (!t.date) return [];
+  if (t.rec?.freq || !t.au || t.au <= t.date) return [t.date];
+  const out = [t.date];
+  for (let d = addDays(t.date, 1); d <= t.au && out.length < JOURS_MAX; d = addDays(d, 1)) if (ouvre(d)) out.push(d);
+  return out;
+}
+
 // Dates des occurrences d'une tâche dans [from, to].
 export function occurrences(t, from, to) {
   if (!t.date) return [];
-  if (!t.rec?.freq) return t.date >= from && t.date <= to ? [t.date] : [];
+  if (!t.rec?.freq) return joursTache(t).filter(d => d >= from && d <= to);
   const end = t.rec.jusqu && t.rec.jusqu < to ? t.rec.jusqu : to;
   const out = [];
   if (t.rec.freq === 'mensuel') {
@@ -47,11 +67,14 @@ export function instances(taches, from, to) {
   for (const t of taches) {
     for (const date of occurrences(t, from, to)) {
       const recurrent = !!t.rec?.freq;
+      // Tâche sur plusieurs jours : un bloc par jour, numéroté (jour 1 = clé de la tâche).
+      const jours = recurrent ? [date] : joursTache(t);
+      const jour = jours.indexOf(date) + 1;
       out.push({
-        key: recurrent ? `${t.id}@${date}` : t.id,
+        key: recurrent ? `${t.id}@${date}` : jour > 1 ? `${t.id}#${date}` : t.id,
         id: t.id, tache: t, date, debut: t.debut || '', fin: t.fin || '',
         statut: recurrent ? (t.occ?.[date]?.statut ?? 'afaire') : (t.statut ?? 'afaire'),
-        recurrent,
+        recurrent, ...(jours.length > 1 ? { jour, jours: jours.length } : {}),
       });
     }
   }
@@ -62,7 +85,9 @@ export const aPlanifier = taches => taches.filter(t => !t.date && !['fait', 'ann
 
 export function enRetard(taches, today) {
   // Les occurrences récurrentes non faites des 60 derniers jours comptent aussi.
-  return instances(taches, addDays(today, -60), addDays(today, -1)).filter(i => ['afaire', 'encours'].includes(i.statut));
+  // Une tâche sur plusieurs jours n'est en retard qu'une fois son dernier jour passé.
+  return instances(taches, addDays(today, -60), addDays(today, -1))
+    .filter(i => ['afaire', 'encours'].includes(i.statut) && !(i.jours && joursTache(i.tache).at(-1) >= today));
 }
 
 const overlaps = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;

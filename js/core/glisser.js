@@ -3,6 +3,7 @@
 
 import { toMin, toHHMM } from './dates.js';
 import { deplacerOccurrence } from './recurrentes.js';
+import { joursTache, decalerOuvres } from './agenda.js';
 
 const PAS = 15, DERNIER_DEBUT = 23 * 60 + 45, MINUIT = 23 * 60 + 59, DUREE_DEFAUT = 60;
 
@@ -21,7 +22,7 @@ const finDe = (debut, d) => (debut ? toHHMM(Math.min(toMin(debut) + d, MINUIT)) 
  * @param src     { id, occ } : occ = date de l'occurrence d'une tâche répétée
  * @returns { patchs: { id: champs }, nouvelles: tâche[] } ou null si rien ne change
  */
-export function planDeplacement(taches, { id, occ = '' }, { date, debut }) {
+export function planDeplacement(taches, { id, occ = '', date: jourSaisi = '' }, { date, debut }) {
   const t = taches.get(id);
   if (!t) return null;
   const fin = finDe(debut, duree(t));
@@ -31,8 +32,14 @@ export function planDeplacement(taches, { id, occ = '' }, { date, debut }) {
     taches.set(id, { ...t, occ: o });
     return { patchs: { [id]: { occ: o } }, nouvelles: [{ ...tache, debut, fin }] };
   }
+  // Tâche sur plusieurs jours : le jour saisi (n-ième) se pose sur la cible, la tâche garde son nombre de jours.
+  const jours = joursTache(t);
+  if (jours.length > 1) {
+    const debutTache = decalerOuvres(date, -Math.max(jours.indexOf(jourSaisi), 0));
+    date = debutTache;
+  }
   if (t.date === date && (t.debut || '') === debut) return null;
-  const champs = { date, debut, fin };
+  const champs = jours.length > 1 ? { date, au: decalerOuvres(date, jours.length - 1), debut, fin } : { date, debut, fin };
   // Entretien d'obligation changé de mois : il compte toujours pour son mois d'origine (comme dans Planifier).
   if (t.oblig) {
     const rattache = t.moisRattache ?? (t.date && date.slice(0, 7) !== t.date.slice(0, 7) ? t.date.slice(0, 7) : undefined);

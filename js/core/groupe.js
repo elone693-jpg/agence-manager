@@ -2,6 +2,7 @@
 // Une tâche « retireBO » rend ses participants absents (type Formation) le temps de la plage : ces absences
 // sont calculées à la lecture, jamais stockées, et suivent donc la tâche (déplacement, suppression, synchro).
 import { toMin } from './dates.js';
+import { joursTache } from './agenda.js';
 
 const MIDI = '13:00';
 const HEURES_JOURNEE = 7; // formation d'une journée sans horaire
@@ -19,8 +20,9 @@ export function absencesDeTaches(taches) {
     if (!t.retireBO || t.rec || !t.date || t.statut === 'annule' || !t.collabs?.length) continue;
     const portion = portionDePlage(t.debut, t.fin);
     const duree = t.debut && t.fin ? Math.round(((toMin(t.fin) - toMin(t.debut)) / 60) * 4) / 4 : HEURES_JOURNEE;
-    for (const collab of t.collabs) {
-      out.push({ id: `tache:${t.id}:${collab}`, collab, du: t.date, au: t.date, portionDebut: portion, portionFin: portion,
+    // Une absence par participant et par jour (tâche sur plusieurs jours : mêmes horaires chaque jour).
+    for (const jour of joursTache(t)) for (const collab of t.collabs) {
+      out.push({ id: `tache:${t.id}:${collab}:${jour}`, collab, du: jour, au: jour, portionDebut: portion, portionFin: portion,
         type: 'formation', statut: 'validee', source: 'tache', tache: t.id, note: t.titre ?? '', ...(duree > 0 ? { heures: duree } : {}) });
     }
   }

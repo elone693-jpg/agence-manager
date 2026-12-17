@@ -20,7 +20,7 @@ test('portionDePlage : seuil de 13 h', () => {
 test('absencesDeTaches : une absence Formation par participant, liée à la tâche', () => {
   const abs = absencesDeTaches([formation]);
   assert.equal(abs.length, 2);
-  assert.deepEqual(abs[0], { id: 'tache:t1:marc', collab: 'marc', du: '2027-01-12', au: '2027-01-12', portionDebut: 'matin', portionFin: 'matin',
+  assert.deepEqual(abs[0], { id: 'tache:t1:marc:2027-01-12', collab: 'marc', du: '2027-01-12', au: '2027-01-12', portionDebut: 'matin', portionFin: 'matin',
     type: 'formation', statut: 'validee', source: 'tache', tache: 't1', note: 'Formation Excel', heures: 3 });
   assert.equal(abs[1].collab, 'lea');
 });

@@ -340,7 +340,7 @@ async function deplacerParBouton(page, selecteur) {
       await mac.locator('button[form="f-tache"]').click(); await mac.waitForTimeout(300);
       ({ t } = await lire());
       verifier(t.statut === 'fait' && t.faitPar.length === 2, `statut ${t.statut}, faitPar ${JSON.stringify(t.faitPar)}`);
-      await mac.evaluate(async id => (await import('/js/ui/forms.js')).ouvrirAbsence({ id }), `tache:${t.id}:${c1}`);
+      await mac.evaluate(async id => (await import('/js/ui/forms.js')).ouvrirAbsence({ id }), `tache:${t.id}:${c1}:${jour}`);
       verifier((await mac.locator('.dlg-head h2').last().innerText()) === 'Modifier la tâche', 'l’absence liée n’ouvre pas la tâche');
       await mac.locator('[data-close]').first().click(); await mac.waitForTimeout(200);
       // Date effacée : la case masquée ne reste pas enregistrée (elle reviendrait avec une nouvelle date).

@@ -38,7 +38,7 @@ export function buildIcs({ insts, absences = [], fin = null, equipe = [], catego
     const noms = (t.collabs ?? []).map(who).filter(Boolean).join(', ');
     const titre = noms && !nomsComplets ? `${t.titre} — ${noms}` : t.titre;
     // DTSTAMP = date de dernière modification : le fichier ne change que si les données changent.
-    L.push('BEGIN:VEVENT', `UID:${i.key.replace('@', '-')}@agencemanager`, `DTSTAMP:${stamp(t._t ? new Date(t._t) : now)}`);
+    L.push('BEGIN:VEVENT', `UID:${i.key.replace(/[@#]/g, '-')}@agencemanager`, `DTSTAMP:${stamp(t._t ? new Date(t._t) : now)}`);
     if (i.debut) {
       L.push(`DTSTART:${stamp(murVersUtc(i.date, i.debut, fuseau))}`, `DTEND:${stamp(murVersUtc(i.date, i.fin || i.debut, fuseau))}`);
     } else {
