@@ -2,7 +2,7 @@
 
 import { Store, sameData, uid } from '../core/store.js';
 import { todayISO, mondayOf, isOuvre, addDays, dow, TERRITOIRES, territoireDuFuseau, fuseauAppareil, configurerFeries } from '../core/dates.js';
-import { instances, conflits } from '../core/agenda.js';
+import { instances, conflits, conflitsTache } from '../core/agenda.js';
 import { absencesLe, nomComplet, moiDe } from '../core/equipe.js';
 import { analyser } from '../core/voix.js';
 import { GitHubSync, b64ToUtf8 } from '../sync/github.js';
@@ -108,8 +108,11 @@ export const nomCollab = (id, court = false) => { const c = collab(id); return !
 export const moi = () => moiDe(store.reglages(), store.list('equipe'));
 
 // Conflits d'une tâche : chevauchements, collaborateurs absents, et vos propres absences.
-export const conflitsDe = t => {
-  if (!t.date) return [];
+// Tâche sur plusieurs jours : chaque jour est vérifié, le jour est précisé (« mer. 13/01 : … »).
+export const conflitsDe = t => (!t.date ? [] : conflitsTache(t, x => conflitsDuJour(x).map(c => c.texte), j => fmtCourtJour(j))
+  .map(texte => ({ type: 'conflit', texte })));
+const fmtCourtJour = j => `${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'][dow(j)]} ${j.slice(8)}/${j.slice(5, 7)}`;
+const conflitsDuJour = t => {
   // Une tâche groupée n'est pas en conflit avec les absences qu'elle crée elle-même.
   const abs = absencesSur(t.date).filter(a => !t.id || a.tache !== t.id);
   const res = conflits(t, insts(t.date, t.date, { avecAgenda: true }), abs, equipe());

@@ -1,9 +1,9 @@
 // Planning : glisser-déposer. Calcul pur des écritures d'un déplacement ou d'un échange de plages ;
 // l'interface (js/app.js) les applique en une fois et sait les annuler.
 
-import { toMin, toHHMM } from './dates.js';
+import { toMin, toHHMM, dow } from './dates.js';
 import { deplacerOccurrence } from './recurrentes.js';
-import { joursTache, decalerOuvres } from './agenda.js';
+import { joursTache, decalerOuvres, champsDate } from './agenda.js';
 
 const PAS = 15, DERNIER_DEBUT = 23 * 60 + 45, MINUIT = 23 * 60 + 59, DUREE_DEFAUT = 60;
 
@@ -35,11 +35,12 @@ export function planDeplacement(taches, { id, occ = '', date: jourSaisi = '' }, 
   // Tâche sur plusieurs jours : le jour saisi (n-ième) se pose sur la cible, la tâche garde son nombre de jours.
   const jours = joursTache(t);
   if (jours.length > 1) {
-    const debutTache = decalerOuvres(date, -Math.max(jours.indexOf(jourSaisi), 0));
-    date = debutTache;
+    // Cible un week-end : ramenée au lundi, puis le jour saisi (n-ième) s'y pose.
+    const cible = dow(date) < 5 ? date : decalerOuvres(date, 1);
+    date = decalerOuvres(cible, -Math.max(jours.indexOf(jourSaisi), 0));
   }
   if (t.date === date && (t.debut || '') === debut) return null;
-  const champs = jours.length > 1 ? { date, au: decalerOuvres(date, jours.length - 1), debut, fin } : { date, debut, fin };
+  const champs = { ...champsDate(t, date), debut, fin };
   // Entretien d'obligation changé de mois : il compte toujours pour son mois d'origine (comme dans Planifier).
   if (t.oblig) {
     const rattache = t.moisRattache ?? (t.date && date.slice(0, 7) !== t.date.slice(0, 7) ? t.date.slice(0, 7) : undefined);

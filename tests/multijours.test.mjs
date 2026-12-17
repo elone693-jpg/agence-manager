@@ -1,7 +1,8 @@
 // Tâches sur plusieurs jours ouvrés consécutifs, aux mêmes horaires chaque jour.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joursTache, decalerOuvres, instances, conflits, enRetard } from '../js/core/agenda.js';
+import { joursTache, decalerOuvres, instances, conflits, enRetard, champsDate, auAStocker, conflitsTache } from '../js/core/agenda.js';
+import { etatObjectifs } from '../js/core/objectifs.js';
 import { absencesDeTaches } from '../js/core/groupe.js';
 import { planDeplacement, planEchange } from '../js/core/glisser.js';
 import { buildIcs } from '../js/core/ics.js';
@@ -38,7 +39,8 @@ test('conflits : jamais avec ses propres autres jours', () => {
 
 test('enRetard : le premier jour n’est pas en retard tant que le dernier n’est pas passé', () => {
   assert.equal(enRetard([deuxJours], '2027-01-13').length, 0);
-  assert.equal(enRetard([deuxJours], '2027-01-14').length, 2);
+  // Une fois passée : une seule ligne en retard, pas une par jour (revue M5).
+  assert.equal(enRetard([deuxJours], '2027-01-14').length, 1);
 });
 
 test('formation sur deux jours : une absence par participant et par jour', () => {
@@ -73,4 +75,34 @@ test('export .ics : un événement par jour, UID distincts', () => {
   const uids = ics.match(/^UID:.*$/gm);
   assert.equal(uids.length, 2);
   assert.notEqual(uids[0], uids[1]);
+});
+
+test('conflits vérifiés chaque jour, jour précisé (revue I1)', () => {
+  const absentMercredi = j => (j.date === '2027-01-13' ? ['Marc est absent(e) ce jour-là'] : []);
+  assert.deepEqual(conflitsTache(deuxJours, absentMercredi, j => `mer. ${j.slice(8)}`), ['mer. 13 : Marc est absent(e) ce jour-là']);
+  // Tâche d'un jour : textes inchangés.
+  assert.deepEqual(conflitsTache({ ...deuxJours, au: undefined, date: '2027-01-13' }, absentMercredi, () => 'x'), ['Marc est absent(e) ce jour-là']);
+});
+
+test('objectifs du mois : une tâche sur deux jours compte une fois (revue I3)', () => {
+  const insts = instances([{ ...deuxJours, cat: 'rev', statut: 'fait' }], '2027-01-01', '2027-01-31');
+  assert.equal(etatObjectifs([{ id: 'rev', nom: 'Révisions', objectifMois: 4 }], insts)[0].fait, 1);
+});
+
+test('dernier jour périmé jamais conservé ; déplacement garde le nombre de jours (revue M1)', () => {
+  assert.equal(auAStocker({ date: '2027-01-15', au: '2027-01-17' }), undefined); // ven → dim : un seul jour ouvré
+  assert.equal(auAStocker({ date: '2027-01-12', au: '2027-01-13' }), '2027-01-13');
+  assert.deepEqual(champsDate({ date: '2027-01-15', au: '2027-01-17' }, '2027-01-20'), { date: '2027-01-20', au: undefined });
+  assert.deepEqual(champsDate(deuxJours, '2027-01-15'), { date: '2027-01-15', au: '2027-01-18' });
+  assert.deepEqual(champsDate({ date: '2027-01-12' }, '2027-01-20'), { date: '2027-01-20' });
+  // Glisser une tâche d'un jour avec un « au » périmé : il est effacé.
+  const p = planDeplacement(new Map([['x', { id: 'x', date: '2027-01-15', au: '2027-01-17', debut: '09:00', fin: '10:00' }]]), { id: 'x', date: '2027-01-15' }, { date: '2027-01-20', debut: '09:00' });
+  assert.deepEqual(p.patchs.x, { date: '2027-01-20', au: undefined, debut: '09:00', fin: '10:00' });
+});
+
+test('bloc lâché sur un week-end : ramené au lundi (revue M3)', () => {
+  const p = planDeplacement(new Map([['t', { ...deuxJours }]]), { id: 't', date: '2027-01-12' }, { date: '2027-01-16', debut: '09:00' });
+  assert.deepEqual(p.patchs.t, { date: '2027-01-18', au: '2027-01-19', debut: '09:00', fin: '17:00' });
+  const q = planDeplacement(new Map([['t', { ...deuxJours }]]), { id: 't', date: '2027-01-13' }, { date: '2027-01-17', debut: '09:00' });
+  assert.deepEqual(q.patchs.t, { date: '2027-01-15', au: '2027-01-18', debut: '09:00', fin: '17:00' });
 });

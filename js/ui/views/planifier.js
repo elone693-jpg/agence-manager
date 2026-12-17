@@ -6,6 +6,7 @@ import { ui, store, nomCollab, reglagesPlanif, collab, moi, absences, today, tac
 import { boDispo, repriseFaiteUI } from '../bo.js';
 import { propositions, replanifications, occurrencesADeplacer, moisParDefaut, collabsAPlanifier, dependances } from '../planif.js';
 import { ACTIVITES } from '../../core/planificateur.js';
+import { champsDate } from '../../core/agenda.js';
 import { fmtJour, fmtHeure, fmtMois, toMin, toHHMM, addDays, mondayOf, isoWeek, fmtCourt, dow, nomJour } from '../../core/dates.js';
 import { vide, majuscule } from './commun.js';
 import { ia } from '../ia.js';
@@ -296,8 +297,9 @@ export function deplacer(cible, date) {
   const alertes = alertesMoment({ collab: t.collabs?.[0], date, debut: t.debut, fin: t.fin, tacheId: t.id });
   // Un moment changé de mois compte toujours pour son mois d'origine (comme une replanification).
   const rattache = t.moisRattache ?? (date.slice(0, 7) !== t.date.slice(0, 7) ? t.date.slice(0, 7) : undefined);
-  const avant = { date: t.date, moisRattache: t.moisRattache };
-  store.patch('taches', t.id, { date, moisRattache: rattache && rattache !== date.slice(0, 7) ? rattache : undefined });
+  const avant = { date: t.date, au: t.au, moisRattache: t.moisRattache };
+  // champsDate : un rendez-vous sur plusieurs jours garde son nombre de jours.
+  store.patch('taches', t.id, { ...champsDate(t, date), moisRattache: rattache && rattache !== date.slice(0, 7) ? rattache : undefined });
   return { message: resume(`Rendez-vous déplacé au ${fmtJour(date)}`, alertes), annuler: () => store.patch('taches', t.id, avant) };
 }
 const resume = (texte, alertes) => (alertes?.length ? `${texte} · Attention : ${alertes.join(', ')}` : texte);

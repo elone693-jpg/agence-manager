@@ -44,7 +44,7 @@ export function render() {
     const { noms, bas, p } = infosJour(x);
     const sansHeure = toutes.filter(i => i.date === x && !i.debut);
     return `<div data-jour-date="${x}">${noms ? `<div class="abs-line${bas ? ' low' : ''}" title="Présents : ${p.presents}/${p.effectif}">Absents : ${esc(noms)}</div>` : bas ? `<div class="abs-line low">Présents ${p.presents}/${p.effectif}</div>` : ''}
-      ${sansHeure.map(i => `<div class="ev-allday${i.externe ? ' ext' : ''}" style="--c:${esc(cat(i.tache.cat).couleur)}" ${attrOuvrir(i)}>${i.externe ? '📅 ' : i.statut === 'fait' ? '✓ ' : ''}${esc(i.tache.titre)}</div>`).join('')}</div>`;
+      ${sansHeure.map(i => `<div class="ev-allday${i.externe ? ' ext' : ''}" style="--c:${esc(cat(i.tache.cat).couleur)}" ${attrOuvrir(i)}>${i.externe ? '📅 ' : i.statut === 'fait' ? '✓ ' : ''}${esc(i.tache.titre)}${numJour(i)}</div>`).join('')}</div>`;
   };
 
   const colonne = x => {
@@ -55,13 +55,13 @@ export function render() {
       ${now}${evs.map(({ i, col, cols }) => {
         const s = toMin(i.debut), e = toMin(i.fin) ?? s + 60;
         const c = cat(i.tache.cat);
-        const conflit = !i.externe && i.statut !== 'fait' && conflitsDe({ ...i.tache, key: i.key, id: i.id, date: i.date, debut: i.debut, fin: i.fin }).length > 0;
+        const conflit = !i.externe && i.statut !== 'fait' && conflitsDe({ ...i.tache, au: undefined, key: i.key, id: i.id, date: i.date, debut: i.debut, fin: i.fin }).length > 0;
         const qui = (i.tache.collabs ?? []).map(id => nomCollab(id, true)).join(', ');
         const glisser = i.externe || i.statut === 'fait' || mobile() ? '' : ` draggable="true" data-drag-plan data-date="${esc(i.date)}" data-debut="${esc(i.debut)}"`;
         return `<div class="ev${i.statut === 'fait' ? ' done' : ''}${conflit ? ' conflict' : ''}${i.externe ? ' ext' : ''}" ${attrOuvrir(i)}${glisser}
           style="--c:${esc(c.couleur)};top:${((s - hMin * 60) / 60) * HOUR + 1}px;height:${Math.max(((e - s) / 60) * HOUR - 2, 20)}px;left:calc(${(col / cols) * 100}% + 2px);width:calc(${100 / cols}% - 4px)"
           title="${esc(`${i.tache.titre} · ${i.debut}–${i.fin}${qui ? ` · ${qui}` : ''}${conflit ? ' · conflit' : ''}`)}">
-          <b>${i.externe ? '📅 ' : i.recurrent ? '↻ ' : ''}${esc(i.tache.titre)}${i.jours ? ` <span class="faint">${i.jour}/${i.jours}</span>` : ''}</b><small>${esc(fmtHeure(i.debut))}${i.fin ? `–${esc(fmtHeure(i.fin))}` : ''}${qui ? ` · ${esc(qui)}` : ''}</small></div>`;
+          <b>${i.externe ? '📅 ' : i.recurrent ? '↻ ' : ''}${esc(i.tache.titre)}${numJour(i)}</b><small>${esc(fmtHeure(i.debut))}${i.fin ? `–${esc(fmtHeure(i.fin))}` : ''}${qui ? ` · ${esc(qui)}` : ''}</small></div>`;
       }).join('')}</div>`;
   };
 
@@ -70,7 +70,7 @@ export function render() {
     const qui = (i.tache.collabs ?? []).map(id => nomCollab(id, true)).join(', ');
     return `<div class="sem-ev${i.statut === 'fait' ? ' done' : ''}${i.externe ? ' ext' : ''}" style="--c:${esc(cat(i.tache.cat).couleur)}" ${attrOuvrir(i)}>
       <span class="sem-h">${i.debut ? esc(fmtHeure(i.debut)) : 'Journée'}</span>
-      <span class="sem-t">${i.externe ? '📅 ' : i.statut === 'fait' ? '✓ ' : i.recurrent ? '↻ ' : ''}${esc(i.tache.titre)}${qui ? `<small> · ${esc(qui)}</small>` : ''}</span></div>`;
+      <span class="sem-t">${i.externe ? '📅 ' : i.statut === 'fait' ? '✓ ' : i.recurrent ? '↻ ' : ''}${esc(i.tache.titre)}${numJour(i)}${qui ? `<small> · ${esc(qui)}</small>` : ''}</span></div>`;
   };
   const listeSemaine = () => `<div class="sem-liste only-mobile">${joursSemaine.map(x => {
     const evs = toutes.filter(i => i.date === x).sort((a, b) => (a.debut ? toMin(a.debut) : -1) - (b.debut ? toMin(b.debut) : -1));
@@ -114,6 +114,8 @@ export function render() {
   <p class="tiny faint only-desktop" style="margin-top:8px">Cliquez dans une colonne pour créer une tâche à cette heure ; glissez une tâche pour la déplacer (sur la ligne « Journée » : sans heure), ou sur une autre pour les échanger. Bordure rouge : conflit d’horaire ou collaborateur absent.</p>`;
 }
 
+// Tâche sur plusieurs jours : « 1/2 », « 2/2 »…
+const numJour = i => (i.jours ? ` <span class="faint">${i.jour}/${i.jours}</span>` : '');
 const attrOuvrir = i => (i.externe ? `data-act="ouvrir-rdv" data-id="${esc(i.id)}"` : `data-act="ouvrir-tache" data-id="${esc(i.id)}" data-occ="${i.recurrent ? esc(i.date) : ''}"`);
 
 export function apresRendu() {

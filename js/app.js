@@ -19,7 +19,7 @@ import { boActif } from './ui/bo.js';
 import { ouvrirJourBO } from './ui/formsBO.js';
 import { imprimerMois, imprimerBureaux } from './ui/impressionBO.js';
 import { analyser } from './core/voix.js';
-import { creneauLibre } from './core/agenda.js';
+import { creneauLibre, champsDate } from './core/agenda.js';
 import { proposerCorrespondances } from './core/backoffice.js';
 import { addDays, fmtJour, fmtHeure, toMin } from './core/dates.js';
 import { buildIcs } from './core/ics.js';
@@ -196,8 +196,8 @@ const ACTIONS = {
     const avant = store.get('taches', el.dataset.id);
     // moisRattache : un entretien de décembre reporté en janvier reste celui de décembre (janvier garde le sien à planifier).
     const rattache = el.dataset.rattache && el.dataset.rattache !== el.dataset.date.slice(0, 7) ? el.dataset.rattache : undefined;
-    store.patch('taches', el.dataset.id, { date: el.dataset.date, debut: el.dataset.debut, fin: el.dataset.fin, moisRattache: rattache });
-    toast(`Déplacé au ${fmtJour(el.dataset.date)} à ${fmtHeure(el.dataset.debut)}`, { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { date: avant.date, debut: avant.debut, fin: avant.fin, moisRattache: avant.moisRattache }) });
+    store.patch('taches', el.dataset.id, { ...champsDate(avant, el.dataset.date), debut: el.dataset.debut, fin: el.dataset.fin, moisRattache: rattache });
+    toast(`Déplacé au ${fmtJour(el.dataset.date)} à ${fmtHeure(el.dataset.debut)}`, { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { date: avant.date, au: avant.au, debut: avant.debut, fin: avant.fin, moisRattache: avant.moisRattache }) });
   },
   // Occurrence d'une tâche répétée tombée sur une absence : déplacée seule, ou annulée pour cette fois.
   'occ-deplacer': el => {

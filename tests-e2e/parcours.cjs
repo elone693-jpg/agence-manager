@@ -355,17 +355,22 @@ async function deplacerParBouton(page, selecteur) {
       await aller(mac, 'planning');
       await mac.click('[data-act="semaine"][data-delta="0"]'); await mac.waitForTimeout(150);
       await mac.click('[data-act="semaine"][data-delta="7"]'); await mac.waitForTimeout(250);
-      const { mar, mer, jeu } = await mac.evaluate(async () => {
-        const { ui } = await import('/js/ui/ctx.js'); const { addDays } = await import('/js/core/dates.js');
+      const { mar, mer, jeu, absent } = await mac.evaluate(async () => {
+        const { ui, store, equipeActive } = await import('/js/ui/ctx.js'); const { addDays } = await import('/js/core/dates.js');
         const mar = addDays(ui.semaine, 1);
+        // Un collaborateur absent le 2e jour seulement : la fiche doit le signaler (conflits jour par jour).
+        const absent = equipeActive().at(-1).id;
+        store.put('absences', { collab: absent, type: 'conges', du: addDays(mar, 1), au: addDays(mar, 1), portionDebut: 'journee', portionFin: 'journee', statut: 'validee' });
         (await import('/js/ui/forms.js')).ouvrirTache({ preset: { date: mar } });
-        return { mar, mer: addDays(ui.semaine, 2), jeu: addDays(ui.semaine, 3) };
+        return { mar, mer: addDays(ui.semaine, 2), jeu: addDays(ui.semaine, 3), absent };
       });
       const f = mac.locator('#f-tache');
       await f.locator('[name="titre"]').fill('Séminaire deux jours');
       verifier(await f.locator('[name="au"]').count() === 1, 'champ « Dernier jour » absent');
       await f.locator('[name="au"]').fill(mer);
       await f.locator('[name="debut"]').fill('09:00'); await f.locator('[name="fin"]').fill('11:00');
+      await f.locator(`[data-collab="${absent}"]`).click();
+      verifier(/^mer\. .* : .*absent/m.test(await mac.locator('#t-conflits').innerText()), `absence du 2e jour non signalée : « ${await mac.locator('#t-conflits').innerText()} »`);
       await mac.locator('button[form="f-tache"]').click(); await mac.waitForTimeout(400);
       const id = await mac.evaluate(async () => (await import('/js/ui/ctx.js')).store.list('taches').find(x => x.titre === 'Séminaire deux jours').id);
       const blocs = mac.locator(`.ev[data-id="${id}"]`);

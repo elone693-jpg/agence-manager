@@ -4,7 +4,8 @@
 export function etatObjectifs(categories, instsMois) {
   return (categories ?? []).filter(c => c.objectifMois > 0).map(c => ({
     id: c.id, nom: c.nom, couleur: c.couleur, obj: c.objectifMois,
-    fait: instsMois.filter(i => i.tache?.cat === c.id && i.statut === 'fait').length,
+    // Une tâche sur plusieurs jours compte une fois (son premier jour).
+    fait: instsMois.filter(i => i.tache?.cat === c.id && i.statut === 'fait' && (!i.jour || i.jour === 1)).length,
   }));
 }
 
