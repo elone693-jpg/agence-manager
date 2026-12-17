@@ -5,6 +5,7 @@
 import { addMonths, diffDays } from './dates.js';
 import { instances } from './agenda.js';
 import { actifLe, nomComplet } from './equipe.js';
+import { faitPour } from './groupe.js';
 
 export const ETATS = {
   retard: { nom: 'En retard', ordre: 0 },
@@ -23,7 +24,9 @@ export function echeancier({ obligations, taches, equipe, today }) {
       : [null];
     for (const c of cibles) {
       const liees = insts.filter(i => i.tache.oblig === o.id && (!c || i.tache.collabs?.includes(c.id)));
-      const faites = liees.filter(i => i.statut === 'fait').map(i => i.tache.faitLe || i.date).sort();
+      // Tâche groupée suivie par personne : faite seulement pour les collaborateurs cochés.
+      const fait = i => (c && !i.recurrent ? faitPour({ ...i.tache, statut: i.statut }, c.id) : i.statut === 'fait');
+      const faites = liees.filter(fait).map(i => i.tache.faitLe || i.date).sort();
       // Moment abandonné pour un long arrêt (maladie, maternité) : la période est couverte, sans être « réalisée ».
       const nonDus = liees.filter(i => i.statut === 'annule' && i.tache.nonDu).map(i => i.date).sort();
       const dernierNonDu = nonDus.at(-1) ?? null;
