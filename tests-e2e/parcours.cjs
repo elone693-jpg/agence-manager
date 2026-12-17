@@ -343,6 +343,12 @@ async function deplacerParBouton(page, selecteur) {
       await mac.evaluate(async id => (await import('/js/ui/forms.js')).ouvrirAbsence({ id }), `tache:${t.id}:${c1}`);
       verifier((await mac.locator('.dlg-head h2').last().innerText()) === 'Modifier la tâche', 'l’absence liée n’ouvre pas la tâche');
       await mac.locator('[data-close]').first().click(); await mac.waitForTimeout(200);
+      // Date effacée : la case masquée ne reste pas enregistrée (elle reviendrait avec une nouvelle date).
+      await mac.evaluate(async id => (await import('/js/ui/forms.js')).ouvrirTache({ id }), t.id);
+      await mac.locator('#f-tache [name="date"]').fill('');
+      await mac.locator('button[form="f-tache"]').click(); await mac.waitForTimeout(300);
+      const sansDate = await mac.evaluate(async id => (await import('/js/ui/ctx.js')).store.get('taches', id), t.id);
+      verifier(sansDate.date === '' && sansDate.retireBO === undefined, `retireBO resté : ${sansDate.retireBO}`);
       verifier(!mac.erreurs.length, mac.erreurs.join(' | '));
     });
     await etape('Mac : glisser un rendez-vous créé vers un autre jour, puis Annuler', async () => {
