@@ -4,6 +4,7 @@
 import { toMin } from './dates.js';
 
 const MIDI = '13:00';
+const HEURES_JOURNEE = 7; // formation d'une journée sans horaire
 
 export function portionDePlage(debut, fin) {
   if (!debut || !fin) return 'journee';
@@ -17,7 +18,7 @@ export function absencesDeTaches(taches) {
   for (const t of taches) {
     if (!t.retireBO || t.rec || !t.date || t.statut === 'annule' || !t.collabs?.length) continue;
     const portion = portionDePlage(t.debut, t.fin);
-    const duree = t.debut && t.fin ? Math.round(((toMin(t.fin) - toMin(t.debut)) / 60) * 4) / 4 : 0;
+    const duree = t.debut && t.fin ? Math.round(((toMin(t.fin) - toMin(t.debut)) / 60) * 4) / 4 : HEURES_JOURNEE;
     for (const collab of t.collabs) {
       out.push({ id: `tache:${t.id}:${collab}`, collab, du: t.date, au: t.date, portionDebut: portion, portionFin: portion,
         type: 'formation', statut: 'validee', source: 'tache', tache: t.id, note: t.titre ?? '', ...(duree > 0 ? { heures: duree } : {}) });
@@ -51,3 +52,6 @@ export function basculeGroupe(t, aujourdhui) {
   const fait = t.statut !== 'fait';
   return { statut: fait ? 'fait' : 'afaire', faitLe: fait ? aujourdhui : undefined, ...(Array.isArray(t.faitPar) ? { faitPar: fait ? [...(t.collabs ?? [])] : [] } : {}) };
 }
+
+// Absences à comparer lors d'une saisie (doublons) : celles du store plus celles des tâches groupées.
+export const absencesSaisie = (stockees, taches) => [...stockees, ...absencesDeTaches(taches)];

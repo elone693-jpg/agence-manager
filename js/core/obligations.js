@@ -32,7 +32,7 @@ export function echeancier({ obligations, taches, equipe, today }) {
       const dernierNonDu = nonDus.at(-1) ?? null;
       const derniere = [faites.at(-1), dernierNonDu].filter(Boolean).sort().at(-1) ?? null;
       const parArret = !!dernierNonDu && derniere === dernierNonDu && !faites.includes(dernierNonDu);
-      const prochaine = liees.filter(i => ['afaire', 'encours'].includes(i.statut) && i.date >= today).map(i => i.date).sort()[0] ?? null;
+      const prochaine = liees.filter(i => !fait(i) && ['afaire', 'encours'].includes(i.statut) && i.date >= today).map(i => i.date).sort()[0] ?? null;
       // Sans historique, on ne peut pas affirmer un retard : l'obligation est « à planifier »
       // (sauf première échéance encore à venir après une embauche récente).
       let echeance;

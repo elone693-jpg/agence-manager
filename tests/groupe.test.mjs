@@ -1,9 +1,10 @@
 // Tâches groupées : absences « Formation » calculées depuis la tâche, suivi par personne.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portionDePlage, absencesDeTaches, faitPour, statutGroupe, suiviInitial, basculeGroupe } from '../js/core/groupe.js';
+import { portionDePlage, absencesDeTaches, faitPour, statutGroupe, suiviInitial, basculeGroupe, absencesSaisie } from '../js/core/groupe.js';
 import { buildIcs } from '../js/core/ics.js';
 import { echeancier } from '../js/core/obligations.js';
+import { analyserSaisieMasse } from '../js/core/saisieAbsences.js';
 import { heuresFormation } from '../js/core/equipe.js';
 
 const formation = { id: 't1', titre: 'Formation Excel', date: '2027-01-12', debut: '09:00', fin: '12:00', collabs: ['marc', 'lea'], retireBO: true, statut: 'afaire' };
@@ -35,7 +36,8 @@ test('absencesDeTaches : suit la date et les participants courants, sans horaire
   assert.equal(a.du, '2027-01-13');
   assert.equal(a.collab, 'lea');
   assert.equal(a.portionDebut, 'journee');
-  assert.equal(a.heures, undefined);
+  // Journée sans horaire (ex. glissée sur la ligne « Journée ») : 7 h de formation, pas 0 (mineur n°7).
+  assert.equal(a.heures, 7);
 });
 
 test('heures de formation DDA : la formation groupée compte pour chacun', () => {
@@ -101,4 +103,19 @@ test('basculeGroupe : la case rapide met aussi le suivi par personne à jour (re
 test('export .ics : pas d’absence en double pour une formation groupée (revue n°3)', () => {
   const ics = buildIcs({ insts: [], absences: absencesDeTaches([formation]), equipe: [{ id: 'marc', prenom: 'Marc', nom: 'D' }, { id: 'lea', prenom: 'Léa', nom: 'P' }], categorie: () => ({}), fuseau: 'Europe/Paris' });
   assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 0);
+});
+
+test('obligations : une tâche à venir déjà cochée pour Marc ne le laisse pas « Planifié » (mineur n°5)', () => {
+  const ob = [{ id: 'coaching', titre: 'Coaching', actif: true, parCollab: true, periodeMois: 1, alerteJours: 7 }];
+  const equipe = [{ id: 'marc', prenom: 'Marc' }, { id: 'lea', prenom: 'Léa' }];
+  const taches = [{ ...formation, oblig: 'coaching', date: '2027-01-12', statut: 'encours', faitPar: ['marc'], faitLe: '2027-01-12' }];
+  const rows = echeancier({ obligations: ob, taches, equipe, today: '2027-01-12' });
+  assert.equal(rows.find(r => r.collab.id === 'marc').etat, 'ajour');
+  assert.equal(rows.find(r => r.collab.id === 'lea').etat, 'planifie');
+});
+
+test('saisie en masse : une formation groupée déjà posée est signalée en doublon (mineur n°6)', () => {
+  const equipe = [{ id: 'marc', prenom: 'Marc', nom: 'D', actif: true }];
+  const lignes = analyserSaisieMasse('Marc 12/01/2027 formation matin', { equipe, absences: absencesSaisie([], [formation]), aujourdhui: '2027-01-02' });
+  assert.equal(lignes[0].dup, true, JSON.stringify(lignes[0]));
 });

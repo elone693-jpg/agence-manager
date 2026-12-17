@@ -8,7 +8,7 @@ import { STATUTS, PRIOS, FREQS, instances } from '../core/agenda.js';
 import { TYPES_ABSENCE } from '../core/defaults.js';
 import { fmtLong, fmtJour, toMin, toHHMM } from '../core/dates.js';
 import { buildIcs } from '../core/ics.js';
-import { statutGroupe, suiviInitial } from '../core/groupe.js';
+import { statutGroupe, suiviInitial, absencesSaisie } from '../core/groupe.js';
 import { nomComplet } from '../core/equipe.js';
 import { AVATARS, teinteCollab } from './palette.js';
 
@@ -87,7 +87,7 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
       const lireForm = () => {
         const v = Object.fromEntries(new FormData(f));
         return { ...t, titre: v.titre.trim(), cat: v.cat, date: v.date, debut: v.debut, fin: v.fin, prio: v.prio, statut: v.statut,
-          notes: v.notes, oblig: v.oblig || undefined, collabs: [...collabs], retireBO: v.retireBO === 'on' && !v.freq ? true : undefined,
+          notes: v.notes, oblig: v.oblig || undefined, collabs: [...collabs], retireBO: v.retireBO === 'on' && !v.freq && v.date ? true : undefined,
           faitPar: suiviVisible() ? [...faitPar] : undefined,
           rec: v.freq ? { freq: v.freq, ...(v.jusqu ? { jusqu: v.jusqu } : {}) } : undefined, id: existante ? id : undefined };
       };
@@ -275,7 +275,7 @@ export function ouvrirSaisieMasse() {
       const ta = dlg.querySelector('textarea'), bouton = dlg.querySelector('[data-importer]');
       let lignes = [];
       const majApercu = () => {
-        lignes = analyserSaisieMasse(ta.value, { equipe: equipe(), absences: store.list('absences'), aujourdhui: today() });
+        lignes = analyserSaisieMasse(ta.value, { equipe: equipe(), absences: absencesSaisie(store.list('absences'), store.list('taches')), aujourdhui: today() });
         const n = absencesDeSaisie(lignes).length;
         dlg.querySelector('#masse-apercu').innerHTML = lignes.length ? `<ul class="stack" style="list-style:none;padding:0;margin:0">${lignes.map(r => r.err
           ? `<li class="bo-masse-err"><span class="pill danger">Ligne ${r.ligne}</span> ${esc(r.err)}</li>`
