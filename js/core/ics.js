@@ -56,7 +56,8 @@ export function buildIcs({ insts, absences = [], fin = null, equipe = [], catego
   const evenement = (a, uid, du, au) => L.push('BEGIN:VEVENT', `UID:${uid}@agencemanager`, `DTSTAMP:${stamp(a._t ? new Date(a._t) : now)}`,
     `DTSTART;VALUE=DATE:${d8(du)}`, `DTEND;VALUE=DATE:${d8(addDays(au, 1))}`,
     `SUMMARY:${esc(`Absent — ${who(a.collab)}`)}`, 'TRANSP:TRANSPARENT', 'END:VEVENT');
-  for (const a of absences) {
+  // Les absences calculées d'une formation groupée doublonneraient l'événement de la tâche.
+  for (const a of absences.filter(x => x.source !== 'tache')) {
     if (a.statut !== 'validee') continue;
     const horizon = fin ?? addDays(a.du, 56);
     if (a.rec) {

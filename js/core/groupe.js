@@ -34,8 +34,20 @@ export const faitPour = (tache, collabId) => (Array.isArray(tache.faitPar) && (t
 // Statut d'une tâche groupée à l'enregistrement de la fiche.
 export function statutGroupe({ statut, ancien, faitPar, collabs }) {
   let coches = (faitPar ?? []).filter(c => collabs.includes(c));
+  // Tâche terminée rouverte ou annulée : plus personne n'est compté fait.
+  if (ancien === 'fait' && statut !== 'fait') coches = [];
+  if (statut === 'annule') return { statut, faitPar: coches };
   if (statut === 'fait' && ancien !== 'fait' && coches.length < collabs.length) coches = [...collabs];
   if (collabs.length && coches.length === collabs.length) return { statut: 'fait', faitPar: coches };
   if (statut === 'fait') return { statut: 'encours', faitPar: coches };
   return { statut, faitPar: coches };
+}
+
+// Cases cochées à l'ouverture de la fiche : une tâche terminée avant le suivi par personne compte faite pour tous.
+export const suiviInitial = t => (Array.isArray(t.faitPar) ? [...t.faitPar] : t.statut === 'fait' ? [...(t.collabs ?? [])] : []);
+
+// Case « fait » rapide (listes) : le suivi par personne suit le statut.
+export function basculeGroupe(t, aujourdhui) {
+  const fait = t.statut !== 'fait';
+  return { statut: fait ? 'fait' : 'afaire', faitLe: fait ? aujourdhui : undefined, ...(Array.isArray(t.faitPar) ? { faitPar: fait ? [...(t.collabs ?? [])] : [] } : {}) };
 }

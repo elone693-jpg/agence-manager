@@ -1,7 +1,8 @@
 // Tâches groupées : absences « Formation » calculées depuis la tâche, suivi par personne.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { portionDePlage, absencesDeTaches, faitPour, statutGroupe } from '../js/core/groupe.js';
+import { portionDePlage, absencesDeTaches, faitPour, statutGroupe, suiviInitial, basculeGroupe } from '../js/core/groupe.js';
+import { buildIcs } from '../js/core/ics.js';
 import { echeancier } from '../js/core/obligations.js';
 import { heuresFormation } from '../js/core/equipe.js';
 
@@ -67,4 +68,37 @@ test('obligations : une tâche groupée ne compte faite que pour les cochés', (
   const by = id => rows.find(r => r.collab.id === id);
   assert.equal(by('marc').derniere, '2027-01-12');
   assert.equal(by('lea').derniere, null);
+});
+
+test('suiviInitial : une tâche déjà terminée sans suivi compte faite pour tous (revue n°1)', () => {
+  assert.deepEqual(suiviInitial({ statut: 'fait', collabs: ['marc', 'lea'] }), ['marc', 'lea']);
+  assert.deepEqual(suiviInitial({ statut: 'afaire', collabs: ['marc', 'lea'] }), []);
+  assert.deepEqual(suiviInitial({ statut: 'fait', collabs: ['marc', 'lea'], faitPar: ['marc'] }), ['marc']);
+  // Enregistrée sans toucher aux cases : reste terminée.
+  assert.deepEqual(statutGroupe({ statut: 'fait', ancien: 'fait', faitPar: suiviInitial({ statut: 'fait', collabs: ['marc', 'lea'] }), collabs: ['marc', 'lea'] }),
+    { statut: 'fait', faitPar: ['marc', 'lea'] });
+});
+
+test('statutGroupe : rouvrir ou annuler une tâche terminée (revue n°4)', () => {
+  const collabs = ['marc', 'lea'];
+  assert.deepEqual(statutGroupe({ statut: 'afaire', ancien: 'fait', faitPar: collabs, collabs }), { statut: 'afaire', faitPar: [] });
+  assert.deepEqual(statutGroupe({ statut: 'annule', ancien: 'fait', faitPar: collabs, collabs }), { statut: 'annule', faitPar: [] });
+  assert.deepEqual(statutGroupe({ statut: 'annule', ancien: 'afaire', faitPar: ['marc'], collabs }), { statut: 'annule', faitPar: ['marc'] });
+});
+
+test('basculeGroupe : la case rapide met aussi le suivi par personne à jour (revue n°2)', () => {
+  const t = { statut: 'encours', collabs: ['marc', 'lea'], faitPar: ['marc'] };
+  const p = basculeGroupe(t, '2027-01-12');
+  assert.deepEqual(p, { statut: 'fait', faitLe: '2027-01-12', faitPar: ['marc', 'lea'] });
+  assert.equal(faitPour({ ...t, ...p }, 'lea'), true);
+  const q = basculeGroupe({ ...t, ...p }, '2027-01-13');
+  assert.deepEqual(q, { statut: 'afaire', faitLe: undefined, faitPar: [] });
+  assert.equal(faitPour({ ...t, ...q }, 'marc'), false);
+  // Tâche sans suivi : comme avant, pas de faitPar ajouté.
+  assert.deepEqual(basculeGroupe({ statut: 'afaire', collabs: ['marc'] }, '2027-01-12'), { statut: 'fait', faitLe: '2027-01-12' });
+});
+
+test('export .ics : pas d’absence en double pour une formation groupée (revue n°3)', () => {
+  const ics = buildIcs({ insts: [], absences: absencesDeTaches([formation]), equipe: [{ id: 'marc', prenom: 'Marc', nom: 'D' }, { id: 'lea', prenom: 'Léa', nom: 'P' }], categorie: () => ({}), fuseau: 'Europe/Paris' });
+  assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 0);
 });
