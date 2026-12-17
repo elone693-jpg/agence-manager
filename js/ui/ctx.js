@@ -10,6 +10,7 @@ import { DEFAUT_REGLAGES, DEFAUT_OBLIGATIONS } from '../core/defaults.js';
 import { joursAbsenceBO, absencesPourAM, donneesBO } from '../core/backoffice.js';
 import { estImportAgenda, lireImport, planImport, instancesRdv } from '../core/agendaIphone.js';
 import { buildIcs } from '../core/ics.js';
+import { absencesDeTaches } from '../core/groupe.js';
 import { teinteCategorie } from './palette.js';
 
 const CLE_DONNEES = 'am:donnees';
@@ -84,7 +85,8 @@ export const equipe = () => store.list('equipe').sort((a, b) => (a.prenom + a.no
 export const equipeActive = () => equipe().filter(c => c.actif !== false);
 // Absences : celles saisies ici + celles du back office (lecture seule, source 'bo').
 // Les absences du back office reprises en double (doublon) restent dans le store pour la rotation passée, jamais affichées.
-export const absences = () => [...store.list('absences').filter(a => !a.doublon), ...absencesBO()];
+// Plus les absences « Formation » calculées depuis les tâches groupées (js/core/groupe.js).
+export const absences = () => [...store.list('absences').filter(a => !a.doublon), ...absencesBO(), ...absencesDeTaches(store.list('taches'))];
 export const taches = () => store.list('taches');
 export const rdvs = () => store.list('agenda');
 // avecAgenda : ajoute les rendez-vous importés de l'iPhone (lecture seule).
@@ -108,7 +110,8 @@ export const moi = () => moiDe(store.reglages(), store.list('equipe'));
 // Conflits d'une tâche : chevauchements, collaborateurs absents, et vos propres absences.
 export const conflitsDe = t => {
   if (!t.date) return [];
-  const abs = absencesSur(t.date);
+  // Une tâche groupée n'est pas en conflit avec les absences qu'elle crée elle-même.
+  const abs = absencesSur(t.date).filter(a => !t.id || a.tache !== t.id);
   const res = conflits(t, insts(t.date, t.date, { avecAgenda: true }), abs, equipe());
   const m = moi();
   if (m && !(t.collabs ?? []).includes(m) && conflits({ ...t, collabs: [m] }, [], abs, equipe()).length) {
@@ -213,7 +216,7 @@ export const calendrier = {
   contenu() {
     const d = today();
     const r = store.reglages();
-    return buildIcs({ insts: insts(addDays(d, -14), addDays(d, 120)), absences: absences(), fin: addDays(d, 120), equipe: equipe(), categorie: cat,
+    return buildIcs({ insts: insts(addDays(d, -14), addDays(d, 120)), absences: absences().filter(a => a.source !== 'tache'), fin: addDays(d, 120), equipe: equipe(), categorie: cat,
       nomsComplets: !!r.calendrier?.nomsComplets, rappelMinutes: r.rappelMinutes, fuseau: fuseau() });
   },
 };
