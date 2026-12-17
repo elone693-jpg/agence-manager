@@ -21,7 +21,7 @@ export function ligneInst(i, { avecDate = false } = {}) {
   const prio = t.prio === 'urgente' ? '<span class="pill danger">Urgent</span>' : t.prio === 'haute' ? '<span class="pill warn">Haute</span>' : '';
   return `<div class="item${fait ? ' done' : ''}" data-act="ouvrir-tache" data-id="${esc(i.id ?? t.id)}" data-occ="${i.recurrent ? esc(i.date) : ''}">
     <button class="tick" style="--c:${esc(c.couleur)}" data-act="basculer-fait" data-id="${esc(i.id ?? t.id)}" data-occ="${i.recurrent ? esc(i.date) : ''}" aria-pressed="${fait}" aria-label="${fait ? 'Marquer à faire' : 'Marquer terminé'}"></button>
-    <div class="what"><div class="title">${esc(t.titre)} ${i.recurrent ? `<span class="faint" title="Répétée">${ICONES.repete.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px"')}</span>` : ''}</div>
+    <div class="what"><div class="title">${esc(t.titre)}${i.jours ? ` <span class="faint">${i.jour}/${i.jours}</span>` : ''} ${i.recurrent ? `<span class="faint" title="Répétée">${ICONES.repete.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px"')}</span>` : ''}</div>
       <div class="meta"><span class="dot" style="--c:${esc(c.couleur)};display:inline-block;margin-right:4px"></span>${esc(c.nom)}${qui ? ` · ${esc(qui)}` : ''}</div></div>
     ${prio}
     <div class="when nowrap" style="text-align:right">${esc(quand)}</div>

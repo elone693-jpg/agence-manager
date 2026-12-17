@@ -4,9 +4,9 @@ import { store, equipe, equipeActive, cat, conflitsDe, today, nomCollab, reglage
 import { boActif } from './bo.js';
 import { absenceDuFormulaire, analyserSaisieMasse, absencesDeSaisie, terminerLaVeille } from '../core/saisieAbsences.js';
 import { esc, ouvrirDialogue, toast, confirmer, telecharger, ICONES } from './dom.js';
-import { STATUTS, PRIOS, FREQS, instances, JOURS_MAX, joursTache, decalerOuvres } from '../core/agenda.js';
+import { STATUTS, PRIOS, FREQS, instances, JOURS_MAX, joursTache, decalerOuvres, auAStocker } from '../core/agenda.js';
 import { TYPES_ABSENCE } from '../core/defaults.js';
-import { fmtLong, fmtJour, toMin, toHHMM } from '../core/dates.js';
+import { fmtLong, fmtJour, toMin, toHHMM, dow } from '../core/dates.js';
 import { buildIcs } from '../core/ics.js';
 import { statutGroupe, suiviInitial, absencesSaisie } from '../core/groupe.js';
 import { nomComplet } from '../core/equipe.js';
@@ -128,6 +128,8 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
         if (auSaisi && !v.rec && v.date && auSaisi < v.date) return toast('Le dernier jour doit être après la date.');
         const jours = v.au ? joursTache({ date: v.date, au: v.au }) : [];
         if (jours.length === JOURS_MAX && decalerOuvres(jours.at(-1), 1) <= v.au) return toast(`${JOURS_MAX} jours ouvrés au plus : faites plusieurs tâches.`);
+        if (v.au && dow(v.date) > 4) return toast('Une tâche sur plusieurs jours commence un jour ouvré.');
+        v.au = v.au ? auAStocker(v) : undefined;
         if (!v.au) delete v.au;
         if (!v.debut) v.fin = '';
         if (v.faitPar) Object.assign(v, statutGroupe({ statut: v.statut, ancien: existante?.statut ?? 'afaire', faitPar: v.faitPar, collabs: v.collabs }));
@@ -169,7 +171,8 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
       dlg.querySelector('[data-act-local="ics"]')?.addEventListener('click', () => {
         const d = occ ?? existante.date;
         if (!d) return toast('Donnez une date à la tâche d’abord.');
-        const inst = instances([{ ...existante, id, rec: undefined, date: d }], d, d);
+        // Tâche sur plusieurs jours (fiche ouverte sans occurrence) : tous ses jours.
+        const inst = instances([{ ...existante, id, rec: undefined, date: d }], d, occ ? d : (joursTache(existante).at(-1) ?? d));
         telecharger(`${existante.titre.replace(/[^\p{L}\d -]/gu, '').slice(0, 40) || 'tache'}.ics`,
           buildIcs({ insts: inst, equipe: equipe(), categorie: cat, rappelMinutes: store.reglages().rappelMinutes }), 'text/calendar');
       });

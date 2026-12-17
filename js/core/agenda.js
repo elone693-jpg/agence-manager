@@ -87,7 +87,7 @@ export function enRetard(taches, today) {
   // Les occurrences récurrentes non faites des 60 derniers jours comptent aussi.
   // Une tâche sur plusieurs jours n'est en retard qu'une fois son dernier jour passé.
   return instances(taches, addDays(today, -60), addDays(today, -1))
-    .filter(i => ['afaire', 'encours'].includes(i.statut) && !(i.jours && joursTache(i.tache).at(-1) >= today));
+    .filter(i => ['afaire', 'encours'].includes(i.statut) && (!i.jours || i.jour === i.jours));
 }
 
 const overlaps = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
@@ -135,3 +135,31 @@ export function creneauLibre({ depuis, duree, collabs = [], insts, absencesSur, 
   return null;
 }
 const hh = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+// Dernier jour à enregistrer : seulement si la tâche couvre vraiment plusieurs jours ouvrés (jamais de « au » périmé).
+export function auAStocker(t) {
+  const jours = joursTache(t);
+  return jours.length > 1 ? jours.at(-1) : undefined;
+}
+
+// Champs d'un changement de date : une tâche sur plusieurs jours garde son nombre de jours ouvrés
+// et commence un jour ouvré ; un « au » périmé est effacé.
+export function champsDate(t, date) {
+  const n = joursTache(t).length;
+  if (n > 1) { const d = ouvre(date) ? date : decalerOuvres(date, 1); return { date: d, au: decalerOuvres(d, n - 1) }; }
+  return 'au' in t ? { date, au: undefined } : { date };
+}
+
+// Conflits de chaque jour de la tâche ; libelle(jour) préfixe les textes quand il y a plusieurs jours.
+export function conflitsTache(t, conflitsDuJour, libelle) {
+  const jours = joursTache(t);
+  if (jours.length < 2) return conflitsDuJour(t);
+  const out = [];
+  for (const j of jours) {
+    for (const texte of conflitsDuJour({ ...t, date: j, key: j === t.date ? t.key : `${t.id}#${j}` })) {
+      const x = `${libelle(j)} : ${texte}`;
+      if (!out.includes(x)) out.push(x);
+    }
+  }
+  return out;
+}
