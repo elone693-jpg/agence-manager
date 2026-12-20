@@ -116,6 +116,15 @@ Dans la grille de la semaine, glisser une tâche la déplace : à l'heure où l'
 
 **App → Calendrier.** Option *Réglages → Agenda de l'iPhone → Publier mes tâches et absences*. À chaque synchronisation, si quelque chose a changé, l'app republie un fichier `.ics` dans un **gist secret** de votre compte (non listé, lisible seulement avec son adresse). L'iPhone s'abonne une fois à ce lien (bouton *S'abonner sur cet appareil*) : le calendrier « AgenceManager » apparaît alors dans Calendrier, sur le Mac et sur l'Apple Watch, mis à jour selon le réglage *Nouvelles données* d'iOS (15 min à 1 h). La clé d'accès doit avoir l'autorisation **Gists** en lecture et écriture. Noms en initiales par défaut, aucun motif d'absence, rendez-vous importés jamais renvoyés.
 
+
+## Fiabilité de la synchro et de la saisie (version 1.20.1)
+
+Corrections issues d'une mise à l'épreuve de l'app :
+
+- Une saisie faite pendant un envoi vers GitHub n'est plus écrasée par le retour de la synchro : elle est refusionnée et repart à la synchro suivante.
+- Tâches, absences et fiches équipe se fusionnent champ par champ : des notes ajoutées sur le Mac et un « fait » coché sur l'iPhone sur la même tâche sont gardés tous les deux. Pour un même champ modifié des deux côtés, la modification la plus récente gagne (selon l'horloge des appareils). Coût : environ 300 octets de plus par tâche dans les données.
+- La saisie rapide et la dictée refusent les dates impossibles (« 31 février », « 29/02 » hors année bissextile, « le 31 » d'un mois de 30 jours) : la saisie part dans « À valider » au lieu de créer une tâche invisible dans le Planning.
+- Si le stockage de l'appareil est plein, un message reste affiché à chaque modification non enregistrée, avec « Synchroniser » ou « Exporter ».
 **Calendrier → App.** Un Raccourci (« Agenda vers AgenceManager », étapes dans Réglages) lit les rendez-vous des 31 prochains jours, hors calendrier « AgenceManager », et les dépose dans le dépôt privé (issue « Agenda »). À la synchro, l'app remplace les rendez-vous à venir par ce nouvel instantané, ce qui reprend aussi les déplacements et suppressions. Ils apparaissent hachurés, en lecture seule, et comptent dans les conflits et la recherche de créneaux libres. Une automatisation iOS (*Heure de la journée*, *Exécuter immédiatement*) peut le lancer chaque matin.
 
 ## Territoire et fuseau horaire

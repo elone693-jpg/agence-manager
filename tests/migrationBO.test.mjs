@@ -100,7 +100,7 @@ function storeAvecFiche() {
 }
 const planDe = s => planReprise(scenario(1), { correspondance: { lea: 'x' }, collabsAM: s.list('equipe'), absencesAM: s.list('absences'), moi: null });
 const OPTS = { quand: '2026-12-14T09:00', coupure: '2026-12-14', source: { depot: 'moi/donnees', sha: 'abc' } };
-const sansT = l => l.map(({ _t, ...r }) => r).sort((a, b) => a.id.localeCompare(b.id));
+const sansT = l => l.map(({ _t, _tf, _tfT, ...r }) => r).sort((a, b) => a.id.localeCompare(b.id));
 
 test('ecrireReprise : tout est écrit en une fois et marqué', () => {
   const s = storeAvecFiche(); let n = 0; s.onChange(() => n++);

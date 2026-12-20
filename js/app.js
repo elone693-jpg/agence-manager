@@ -1,6 +1,6 @@
 // Point d'entrée : navigation, actions de l'interface, saisie/dictée, synchro automatique.
 
-import { store, ui, sauverUi, choisirVue, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi, categories } from './ui/ctx.js';
+import { store, ui, sauverUi, choisirVue, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi, categories, stockage } from './ui/ctx.js';
 import { $, esc, toast, ouvrirDialogue, confirmer, telecharger, ICONES } from './ui/dom.js';
 import { ouvrirTache, ouvrirAbsence, ouvrirCollab, ouvrirSaisieMasse } from './ui/forms.js';
 import { basculerFait } from './ui/views/commun.js';
@@ -36,7 +36,7 @@ import { deplacerOccurrence } from './core/recurrentes.js';
 import { heureDepuisY, planDeplacement, planEchange } from './core/glisser.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
-const VERSION = '1.20.0';
+const VERSION = '1.20.1';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -576,7 +576,17 @@ function verifierObjectifs() {
 // ---------- Synchro automatique ----------
 let syncTimer;
 const planifierSync = (delai = 2000) => { clearTimeout(syncTimer); syncTimer = setTimeout(() => sync.lancer(), delai); };
-store.onChange(() => { if (!sync.enCours && sync.config()) planifierSync(); });
+// Saisie pendant une synchro : avant la fusion elle est rattrapée par reconcilier (ctx.js), après la fusion
+// elle demande une nouvelle synchro. Les écritures de la synchro elle-même ne relancent rien.
+store.onChange(() => {
+  if (!sync.config()) return;
+  if (!sync.enCours) planifierSync();
+  else if (sync.fusionnee) sync.relancer = true;
+});
+stockage.signaler = () => toast(sync.config()
+  ? 'Stockage plein : vos dernières modifications ne sont pas enregistrées sur cet appareil. Synchronisez-les maintenant.'
+  : 'Stockage plein : vos dernières modifications ne sont pas enregistrées sur cet appareil. Exportez vos données (Réglages).',
+{ duree: 15000, action: sync.config() ? 'Synchroniser' : 'Exporter', onAction: () => (sync.config() ? sync.lancer() : ACTIONS['export-json']()) });
 sync.agendaImporte = r => toast(`Agenda iPhone : ${r.total} rendez-vous à jour${r.supprimes ? `, ${r.supprimes} retiré(s)` : ''}`);
 sync.nouvellesDictees = n => toast(`${n} dictée(s) reçue(s) de la montre`, { action: 'Voir', onAction: () => { location.hash = store.list('inbox').length ? '#/avalider' : '#/planning'; } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { rendre(); planifierSync(300); } });

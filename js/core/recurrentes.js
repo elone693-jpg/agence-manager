@@ -72,6 +72,6 @@ export function occurrencesAReplanifier(taches, o) {
 // et une tâche simple la remplace, reliée à la série.
 export function deplacerOccurrence(t, date, nouvelle) {
   const occ = { ...(t.occ ?? {}), [date]: { ...(t.occ?.[date] ?? {}), annule: true, deplaceAu: nouvelle } };
-  const { id: _i, rec: _r, occ: _o, _t, _tf, ...base } = t;
+  const { id: _i, rec: _r, occ: _o, _t, _tf, _tfT, ...base } = t;
   return { occ, tache: { ...base, date: nouvelle, statut: 'afaire', serie: t.id, occDe: date } };
 }

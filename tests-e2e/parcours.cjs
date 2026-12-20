@@ -586,6 +586,16 @@ async function deplacerParBouton(page, selecteur) {
       verifier(await iphone.locator('.bo-carte').count() === 1, 'carte absente');
     });
     await etape('iPhone : aucune erreur JavaScript sur tout le parcours', async () => verifier(!iphone.erreurs.length, iphone.erreurs.join(' | ')));
+    await etape('Stockage plein : la sauvegarde ratée est signalée à l’écran, pas seulement dans la console', async () => {
+      const p = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
+      // Remplit le stockage local de la page jusqu'au dernier caractère (blocs de plus en plus petits).
+      await p.evaluate(() => { let i = 0; for (let n = 1 << 20; n >= 1; n >>= 1) { try { for (;;) localStorage.setItem(`remplissage-${i++}`, 'x'.repeat(n)); } catch { /* plein pour cette taille */ } } });
+      await p.evaluate(async () => { const { store } = await import('/js/ui/ctx.js'); store.put('taches', { titre: 'Saisie stockage plein', cat: 'admin', date: '2027-01-12', statut: 'afaire', collabs: [] }); });
+      await p.waitForTimeout(500);
+      const msg = await p.locator('.toast').last().innerText().catch(() => '');
+      verifier(/stockage plein/i.test(msg), `aucun message visible (« ${msg} »)`);
+      await p.context().close();
+    });
   } finally {
     await navigateur.close();
     serveur.kill();

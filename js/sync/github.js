@@ -12,6 +12,13 @@ const FICHIER_ICS = 'agence-manager.ics';
 // Adresse stable (sans numéro de révision) : toujours la dernière version du fichier.
 export const urlAbonnement = gist => `https://gist.githubusercontent.com/${gist.owner?.login}/${gist.id}/raw/${FICHIER_ICS}`;
 
+// Après une synchro : ce qui a été saisi pendant l'envoi (store.data a bougé) est refusionné au résultat,
+// et une nouvelle synchro est demandée si ces saisies ne sont pas encore sur GitHub.
+export function reconcilier(synchro, local) {
+  const donnees = merge(synchro, local);
+  return { donnees, relancer: !sameData(donnees, synchro) };
+}
+
 export function utf8ToB64(str) {
   const bytes = new TextEncoder().encode(str);
   let bin = '';
