@@ -9,7 +9,7 @@ export const COLLECTIONS = ['equipe', 'taches', 'absences', 'obligations', 'inbo
 // Collections fusionnées champ par champ (et non élément entier) : un seul élément y regroupe des
 // réglages modifiés indépendamment sur le Mac et l'iPhone. _tf : { chemin: horodatage } ; le chemin
 // descend d'un niveau dans les objets (« planif.heureEM »), pas dans les tableaux (« planif.regles »).
-const PAR_CHAMP = new Set(['reglages']);
+const PAR_CHAMP = new Set(['reglages', 'taches', 'absences', 'equipe']);
 const PURGE_SUPPRESSIONS_JOURS = 90;
 
 export const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
@@ -39,8 +39,8 @@ export class Store {
     // _t strictement croissant : deux écritures dans la même milliseconde restent ordonnées.
     const ancien = this.data[col][id];
     const t = Math.max(this.clock(), (ancien?._t ?? 0) + 1);
-    const { _tf: _a, _t: _b, ...champs } = rest;
-    this.data[col][id] = PAR_CHAMP.has(col) ? { ...champs, _t: t, _tf: datesParChamp(ancien, champs, t) } : { ...rest, _t: t };
+    const { _tf: _a, _t: _b, _tfT: _c, ...champs } = rest;
+    this.data[col][id] = PAR_CHAMP.has(col) ? { ...champs, _t: t, _tf: datesParChamp(ancien, champs, t), _tfT: t } : { ...rest, _t: t };
     this.emit();
     return id;
   }
@@ -97,20 +97,23 @@ const objetSimple = v => v && typeof v === 'object' && !Array.isArray(v);
 function chemins(el) {
   const out = {};
   for (const [k, v] of Object.entries(el ?? {})) {
-    if (k === '_t' || k === '_tf' || k === '_del') continue;
+    if (k === '_t' || k === '_tf' || k === '_tfT' || k === '_del') continue;
     if (objetSimple(v) && Object.keys(v).length) for (const [k2, v2] of Object.entries(v)) out[`${k}.${k2}`] = v2;
     else out[k] = v;
   }
   return out;
 }
-const dateDe = (el, ch) => el?._tf?.[ch] ?? el?._t ?? 0;
+// _tfT = _t au moment où _tf a été calculé. Un appareil resté en 1.20.0 réécrit tâches, absences et équipe
+// en recopiant _tf tel quel avec un _t neuf : ces dates par champ sont alors périmées et ignorées.
+const tfValide = el => el?._tf && (el._tfT === undefined || el._tfT === el._t);
+const dateDe = (el, ch) => (tfValide(el) ? el._tf[ch] : undefined) ?? el?._t ?? 0;
 
 // Date de chaque champ après une écriture : inchangé = date d'avant, modifié ou retiré = maintenant.
 function datesParChamp(ancien, champs, t) {
   const avant = ancien && !ancien._del ? chemins(ancien) : {};
   const apres = chemins(champs);
   const tf = {};
-  for (const ch of new Set([...Object.keys(avant), ...Object.keys(apres), ...Object.keys(ancien?._tf ?? {})])) {
+  for (const ch of new Set([...Object.keys(avant), ...Object.keys(apres), ...Object.keys(tfValide(ancien) ? ancien._tf : {})])) {
     const memeValeur = ch in avant === ch in apres && stable(avant[ch]) === stable(apres[ch]);
     tf[ch] = memeValeur ? dateDe(ancien, ch) : t;
   }
@@ -118,9 +121,10 @@ function datesParChamp(ancien, champs, t) {
 }
 
 function fusionChamps(x, y) {
+  if (stable(x) === stable(y)) return x; // fusion(a, a) = a : pas d'aller-retour inutile entre appareils
   const cx = chemins(x), cy = chemins(y);
   const plat = {}, tf = {};
-  for (const ch of new Set([...Object.keys(cx), ...Object.keys(cy), ...Object.keys(x._tf ?? {}), ...Object.keys(y._tf ?? {})])) {
+  for (const ch of new Set([...Object.keys(cx), ...Object.keys(cy), ...Object.keys(tfValide(x) ? x._tf : {}), ...Object.keys(tfValide(y) ? y._tf : {})])) {
     const tx = dateDe(x, ch), ty = dateDe(y, ch);
     // À égalité de date, on départage par la valeur pour que fusion(a, b) = fusion(b, a).
     const prendY = ty > tx || (ty === tx && stable(cy[ch]) > stable(cx[ch]));
@@ -134,7 +138,8 @@ function fusionChamps(x, y) {
     if (i < 0) out[ch] = v;
     else (out[ch.slice(0, i)] = objetSimple(out[ch.slice(0, i)]) ? out[ch.slice(0, i)] : {})[ch.slice(i + 1)] = v;
   }
-  return { ...out, _t: Math.max(x._t ?? 0, y._t ?? 0), _tf: tf };
+  const t = Math.max(x._t ?? 0, y._t ?? 0);
+  return { ...out, _t: t, _tf: tf, _tfT: t };
 }
 
 // Égalité indépendante de l'ordre des clés (évite les allers-retours inutiles entre appareils).

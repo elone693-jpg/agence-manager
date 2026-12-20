@@ -3,7 +3,7 @@
 // Règle d'or : en cas de doute (prénom ambigu, personne inconnue, date passée),
 // on ne devine pas → le résultat part dans « À valider ».
 
-import { addDays, addMonths, diffDays, dow, mondayOf, toHHMM, toMin } from './dates.js';
+import { addDays, addMonths, diffDays, dow, fromISO, mondayOf, toHHMM, toISO, toMin } from './dates.js';
 
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -96,7 +96,7 @@ export function analyser(texte, { today, equipe = [], categories = [], categorie
       || take(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/, m => { const an = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : null; date = resoudreJourMois(Number(m[1]), Number(m[2]) - 1, an); })
       || take(new RegExp(`\\b(${JOURS_RE}) (\\d{1,2})(?!\\d| ?h\\b| ?heures?\\b|:)\\b`), m => {
         const j = Number(m[2]); let d = iso(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, j);
-        if (d < today) d = addMonths(d, 1);
+        if (valide(d) && d < today) d = addMonths(d, 1);
         if (dow(d) !== JOURS.indexOf(m[1])) raisons.push('jour et date incohérents');
         date = d;
       })
@@ -107,7 +107,7 @@ export function analyser(texte, { today, equipe = [], categories = [], categorie
       || take(/\b(?:le )(\d{1,2})(?:er)?(?!\d| ?h\b| ?heures?\b|:)\b/, m => {
         const j = Number(m[1]); if (j < 1 || j > 31) return false;
         let d = iso(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, j);
-        if (d < today) d = addMonths(d, 1);
+        if (valide(d) && d < today) d = addMonths(d, 1);
         date = d;
       });
     take(/\b(?:ce|cet|le|dans l'|en)? ?(matin|apres[- ]midi|soir)\b/, m => {
@@ -117,6 +117,11 @@ export function analyser(texte, { today, equipe = [], categories = [], categorie
       portion = k === 'soir' ? 'apresmidi' : k;
     });
   }
+
+  // « 31 février », « 29/02 » hors année bissextile, « le 31 » d'un mois de 30 jours : jamais enregistré tel quel
+  // (la tâche serait invisible dans le planning), la saisie part dans « À valider ».
+  const dateImpossible = [date, du, au].some(d => d && !valide(d));
+  if (dateImpossible) { raisons.push('date impossible'); date = du = au = null; }
 
   // ---- Heures et durée ----
   let debut = null, fin = null, duree = null;
@@ -170,7 +175,7 @@ export function analyser(texte, { today, equipe = [], categories = [], categorie
 
   if (ambigus.length) raisons.push(`plusieurs ${ambigus.map(a => a.mot).join(', ')} possibles`);
   if (inconnus.length) raisons.push(`${inconnus.join(', ')} ne fait pas partie de l'équipe`);
-  if (!date && (debut || defautHeure)) date = debut && toMin(debut) > nowMinutes() ? today : addDays(today, 1);
+  if (!date && !dateImpossible && (debut || defautHeure)) date = debut && toMin(debut) > nowMinutes() ? today : addDays(today, 1);
 
   return {
     action: 'tache', ok: !raisons.length, raisons, titre, cat: catId, catDevinee: !cat,
@@ -214,6 +219,7 @@ function nettoyerTitre(s) {
 
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const valide = d => toISO(fromISO(d)) === d;
 const iso = (y, mIdx, d) => `${y}-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 let nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 export const _setHorloge = fn => { nowMinutes = fn; };

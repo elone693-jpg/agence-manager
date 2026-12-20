@@ -5,7 +5,7 @@ import { todayISO, mondayOf, isOuvre, addDays, dow, TERRITOIRES, territoireDuFus
 import { instances, conflits, conflitsTache } from '../core/agenda.js';
 import { absencesLe, nomComplet, moiDe } from '../core/equipe.js';
 import { analyser } from '../core/voix.js';
-import { GitHubSync, b64ToUtf8 } from '../sync/github.js';
+import { GitHubSync, b64ToUtf8, reconcilier } from '../sync/github.js';
 import { DEFAUT_REGLAGES, DEFAUT_OBLIGATIONS } from '../core/defaults.js';
 import { joursAbsenceBO, absencesPourAM, donneesBO } from '../core/backoffice.js';
 import { estImportAgenda, lireImport, planImport, instancesRdv } from '../core/agendaIphone.js';
@@ -40,9 +40,12 @@ store.onChange(appliquerFeries);
 // l'app passe en arrière-plan ou se ferme : sur iPhone, une app quittée juste après un clic
 // n'a pas toujours le temps d'attendre le minuteur.
 let saveTimer = null;
+// Échec d'écriture (stockage plein ou navigation privée) : app.js l'affiche à chaque modification non enregistrée.
+export const stockage = { enEchec: false, signaler: null };
 function sauverDonnees() {
   clearTimeout(saveTimer); saveTimer = null;
-  if (!ecrire(CLE_DONNEES, store.data)) console.warn('Sauvegarde locale impossible (stockage plein ou privé).');
+  stockage.enEchec = !ecrire(CLE_DONNEES, store.data);
+  if (stockage.enEchec) { console.warn('Sauvegarde locale impossible (stockage plein ou privé).'); stockage.signaler?.(); }
 }
 store.onChange(() => {
   clearTimeout(saveTimer);
@@ -165,6 +168,7 @@ export const sync = {
     if (!navigator.onLine) return this.set('horsligne', 'Hors ligne : envoi au retour du réseau');
     if (this.enCours) { this.relancer = true; return; }
     this.enCours = true;
+    this.fusionnee = false;
     this.set('encours', 'Synchronisation…');
     try {
       const gh = new GitHubSync(cfg);
@@ -178,8 +182,12 @@ export const sync = {
         else appliquerAnalyse(d.texte, analyser(d.texte, contexteAnalyse()), { id: `voix-${d.numero}`, source: 'montre', recu: d.recu });
       }
       // 2. Fusion avec le dépôt.
+      // Ce qui a été saisi pendant l'envoi est gardé (refusionné) et repartira à la synchro suivante.
       const { data } = await gh.synchroniser(store.data);
-      if (!sameData(data, store.data)) store.replace(data);
+      const { donnees, relancer } = reconcilier(data, store.data);
+      if (relancer) this.relancer = true;
+      if (!sameData(donnees, store.data)) store.replace(donnees);
+      this.fusionnee = true;
       // 3. Dictées clôturées seulement une fois enregistrées dans le dépôt.
       for (const d of dictees) await gh.cloreDictee(d.numero).catch(() => {});
       const nbDictees = dictees.filter(d => !estImportAgenda(d.titre, d.texte)).length;
@@ -194,6 +202,7 @@ export const sync = {
       this.set(navigator.onLine ? 'erreur' : 'horsligne', navigator.onLine ? e.message : 'Hors ligne : envoi au retour du réseau');
     } finally {
       this.enCours = false;
+      this.fusionnee = false;
       if (this.relancer) { this.relancer = false; setTimeout(() => this.lancer(), 500); }
     }
   },
