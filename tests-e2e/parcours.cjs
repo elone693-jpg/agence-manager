@@ -603,6 +603,18 @@ async function deplacerParBouton(page, selecteur) {
       verifier(!p.erreurs.length, p.erreurs.join(' | '));
       await p.context().close();
     });
+    await etape('Android (Fold ouvert) : Réglages montre AM Agenda et ICSx⁵, pas le Raccourci iPhone', async () => {
+      const p = await ouvrir(navigateur, { viewport: { width: 760, height: 980 }, isMobile: true, hasTouch: true,
+        userAgent: 'Mozilla/5.0 (Linux; Android 16; SM-F966B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Mobile Safari/537.36' });
+      await aller(p, 'reglages');
+      const texte = await p.locator('#agenda-iphone').innerText();
+      verifier(/Agenda du téléphone/.test(texte), 'titre Android absent');
+      verifier(/ICSx⁵/.test(texte), 'étapes ICSx⁵ absentes');
+      verifier(await p.locator('#agenda-iphone a[href$="AgenceManager-Agenda.apk"]').count() === 1, 'lien de téléchargement d’AM Agenda absent');
+      verifier(!/Raccourci « Agenda vers AgenceManager »/.test(texte), 'étapes du Raccourci iPhone affichées sur Android');
+      verifier(!p.erreurs.length, p.erreurs.join(' | '));
+      await p.context().close();
+    });
     await etape('iPhone en paysage (852×393) : reste en mode téléphone', async () => {
       const p = await ouvrir(navigateur, { viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true });
       await aller(p, 'planning');

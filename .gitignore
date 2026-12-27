@@ -7,3 +7,9 @@ agence-manager-*.json
 
 # Configuration locale de Claude Code
 .claude/
+
+# Construction Android
+android/.gradle/
+android/**/build/
+android/local.properties
+*.jks
