@@ -586,6 +586,29 @@ async function deplacerParBouton(page, selecteur) {
       verifier(await iphone.locator('.bo-carte').count() === 1, 'carte absente');
     });
     await etape('iPhone : aucune erreur JavaScript sur tout le parcours', async () => verifier(!iphone.erreurs.length, iphone.erreurs.join(' | ')));
+    // Galaxy Z Fold8 (écran intérieur 1848 × 2448 px, extérieur 1248 × 1972 px) : largeurs CSS estimées, la densité
+    // d'affichage de Samsung n'étant pas connue ici. Mode tablette = en-tête des jours de la grille visible.
+    const modeEcran = async page => (await page.locator('.week-head').first().isVisible().catch(() => false)) ? 'tablette' : 'telephone';
+    await etape('Galaxy Z Fold8 : fermé en mode téléphone, ouvert en mode tablette, plier/déplier sans recharger', async () => {
+      const p = await ouvrir(navigateur, { viewport: { width: 416, height: 880 }, isMobile: true, hasTouch: true });
+      await aller(p, 'planning');
+      verifier(await modeEcran(p) === 'telephone', 'fermé : mode tablette au lieu de téléphone');
+      for (const [w, h] of [[704, 933], [821, 1000], [933, 640]]) {
+        await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(300);
+        verifier(await modeEcran(p) === 'tablette', `ouvert ${w}×${h} : mode téléphone au lieu de tablette`);
+        verifier(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, `ouvert ${w}×${h} : la page déborde en largeur`);
+      }
+      await p.setViewportSize({ width: 416, height: 880 }); await p.waitForTimeout(300);
+      verifier(await modeEcran(p) === 'telephone', 'replié : reste en mode tablette');
+      verifier(!p.erreurs.length, p.erreurs.join(' | '));
+      await p.context().close();
+    });
+    await etape('iPhone en paysage (852×393) : reste en mode téléphone', async () => {
+      const p = await ouvrir(navigateur, { viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true });
+      await aller(p, 'planning');
+      verifier(await modeEcran(p) === 'telephone', 'mode tablette sur 393 px de haut');
+      await p.context().close();
+    });
     await etape('Stockage plein : la sauvegarde ratée est signalée à l’écran, pas seulement dans la console', async () => {
       const p = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
       // Remplit le stockage local de la page jusqu'au dernier caractère (blocs de plus en plus petits).

@@ -1,5 +1,5 @@
 // Service worker : l'app s'ouvre et fonctionne sans réseau. Changer VERSION à chaque mise en ligne.
-const VERSION = 'am-1.20.1';
+const VERSION = 'am-1.21.0';
 const FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/ui/ctx.js', 'js/ui/dom.js', 'js/ui/forms.js', 'js/ui/exemple.js',
@@ -11,7 +11,7 @@ const FICHIERS = [
   'js/core/boActions.js', 'js/core/boStats.js', 'js/core/saisieAbsences.js', 'js/ui/bo.js', 'js/ui/formsBO.js', 'js/ui/impressionBO.js', 'js/core/migrationBO.js',
   'js/ui/views/backoffice.js', 'js/ui/views/boAnalyses.js', 'js/ui/views/carteBO.js',
   'js/ui/palette.js', 'js/ui/anime.js', 'js/ui/stage.js', 'js/ui/bureau.js', 'js/core/objectifs.js',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.svg', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', e => {

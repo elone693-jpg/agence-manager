@@ -72,7 +72,9 @@ export const ui = {
 };
 // Affichages : la semaine par défaut sur iPhone ; mois et 15 jours sur Mac. Seuls les choix faits
 // en touchant les boutons sont retenus (ui.vues) : les anciennes valeurs enregistrées d'office sont ignorées.
-const SUR_IPHONE = typeof matchMedia === 'function' && matchMedia('(max-width: 860px)').matches;
+// Même règle que le CSS (css/app.css, « Tablette / mobile ») : téléphone sous 640 px de large ou 500 px de haut.
+export const ECRAN_TELEPHONE = '(max-width: 639px), (max-height: 499px)';
+const SUR_IPHONE = typeof matchMedia === 'function' && matchMedia(ECRAN_TELEPHONE).matches;
 const VUES_DEFAUT = SUR_IPHONE
   ? { vuePlanningMobile: 'semaine', plagePresence: 'semaine', vuePlanif: 'semaine' }
   : { vuePlanningMobile: 'semaine', plagePresence: '15j', vuePlanif: 'mois' };

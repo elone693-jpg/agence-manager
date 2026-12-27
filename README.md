@@ -125,6 +125,14 @@ Corrections issues d'une mise à l'épreuve de l'app :
 - Tâches, absences et fiches équipe se fusionnent champ par champ : des notes ajoutées sur le Mac et un « fait » coché sur l'iPhone sur la même tâche sont gardés tous les deux. Pour un même champ modifié des deux côtés, la modification la plus récente gagne (selon l'horloge des appareils). Coût : environ 300 octets de plus par tâche dans les données.
 - La saisie rapide et la dictée refusent les dates impossibles (« 31 février », « 29/02 » hors année bissextile, « le 31 » d'un mois de 30 jours) : la saisie part dans « À valider » au lieu de créer une tâche invisible dans le Planning.
 - Si le stockage de l'appareil est plein, un message reste affiché à chaque modification non enregistrée, avec « Synchroniser » ou « Exporter ».
+
+## Android et Galaxy Z Fold8 (version 1.21.0)
+
+Installation : ouvrir l'adresse de l'app dans Chrome sur le téléphone, menu ⋮, « Ajouter à l'écran d'accueil » puis « Installer ». Une icône adaptée aux formes d'Android (fond plein, dessin dans la zone sûre) est fournie.
+
+Mise en page : mode téléphone sous 640 px de large ou sous 500 px de haut, mode tablette au-delà. Fold8 fermé (environ 410 à 475 px de large) : mode téléphone, comme l'iPhone. Fold8 ouvert (environ 700 à 830 px en portrait, 930 en paysage) : mode tablette, avec la grille de semaine à cinq colonnes. Plier ou déplier bascule la mise en page sans recharger. Avant cette version, le seuil était à 860 px et le Fold8 ouvert en portrait recevait la mise en page iPhone étirée. Un iPhone en paysage reste en mode téléphone (moins de 500 px de haut).
+
+Limites : les largeurs sont estimées à partir des définitions d'écran (1848 × 2448 px à l'intérieur, 1248 × 1972 px à l'extérieur) et de la densité habituelle de Samsung, sans essai sur l'appareil. Le glisser-déposer du Planning au doigt dépend de Chrome Android (appui long) ; à défaut, toucher la tâche ouvre sa fiche pour changer le jour ou l'heure. Les Raccourcis iPhone (dictée de la montre, import de l'agenda) n'existent pas sur Android.
 **Calendrier → App.** Un Raccourci (« Agenda vers AgenceManager », étapes dans Réglages) lit les rendez-vous des 31 prochains jours, hors calendrier « AgenceManager », et les dépose dans le dépôt privé (issue « Agenda »). À la synchro, l'app remplace les rendez-vous à venir par ce nouvel instantané, ce qui reprend aussi les déplacements et suppressions. Ils apparaissent hachurés, en lecture seule, et comptent dans les conflits et la recherche de créneaux libres. Une automatisation iOS (*Heure de la journée*, *Exécuter immédiatement*) peut le lancer chaque matin.
 
 ## Territoire et fuseau horaire

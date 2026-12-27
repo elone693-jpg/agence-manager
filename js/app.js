@@ -1,6 +1,6 @@
 // Point d'entrée : navigation, actions de l'interface, saisie/dictée, synchro automatique.
 
-import { store, ui, sauverUi, choisirVue, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi, categories, stockage } from './ui/ctx.js';
+import { store, ui, sauverUi, choisirVue, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi, categories, stockage, ECRAN_TELEPHONE } from './ui/ctx.js';
 import { $, esc, toast, ouvrirDialogue, confirmer, telecharger, ICONES } from './ui/dom.js';
 import { ouvrirTache, ouvrirAbsence, ouvrirCollab, ouvrirSaisieMasse } from './ui/forms.js';
 import { basculerFait } from './ui/views/commun.js';
@@ -36,7 +36,7 @@ import { deplacerOccurrence } from './core/recurrentes.js';
 import { heureDepuisY, planDeplacement, planEchange } from './core/glisser.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
-const VERSION = '1.20.1';
+const VERSION = '1.21.0';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -126,7 +126,7 @@ function rendreSync() {
 }
 
 window.addEventListener('hashchange', () => { if (traiterLienJumelage()) return; lireRoute(); window.scrollTo(0, 0); rendre(); });
-matchMedia('(max-width: 860px)').addEventListener('change', rendre);
+matchMedia(ECRAN_TELEPHONE).addEventListener('change', rendre); // pliage / dépliage du Fold, rotation
 store.onChange(rendre);
 sync.onChange(() => { rendreSync(); if (ui.vue === 'reglages') rendre(); });
 

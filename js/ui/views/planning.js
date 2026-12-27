@@ -1,11 +1,11 @@
 import { esc, ICONES } from '../dom.js';
-import { ui, store, today, insts, equipe, absences, cat, nomCollab, conflitsDe } from '../ctx.js';
+import { ui, store, today, insts, equipe, absences, cat, nomCollab, conflitsDe, ECRAN_TELEPHONE } from '../ctx.js';
 import { addDays, ferie, fmtCourt, isoWeek, isWeekend, mondayOf, toMin, fmtHeure, dow, nomJour } from '../../core/dates.js';
 import { absencesLe, presence } from '../../core/equipe.js';
 import { majuscule } from './commun.js';
 
 export const titre = () => 'Planning';
-const mobile = () => matchMedia('(max-width: 860px)').matches;
+const mobile = () => matchMedia(ECRAN_TELEPHONE).matches;
 const HOUR = 52;
 
 export function render() {
