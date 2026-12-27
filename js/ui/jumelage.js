@@ -31,10 +31,10 @@ export async function afficherCodeJumelage() {
     <div class="dlg-body" style="align-items:center;text-align:center">
       <div style="background:#fff;padding:14px;border-radius:12px;line-height:0;max-width:300px;width:100%">${qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true })}</div>
       <ol class="steps small" style="text-align:left;align-self:stretch">
-        <li>Sur l’iPhone, ouvrez <b>AgenceManager depuis son icône</b> sur l’écran d’accueil (installez-la d’abord si besoin : Safari → Partager → Sur l’écran d’accueil).</li>
-        <li>Réglages → Synchronisation → <b>Scanner le code du Mac</b>, puis visez ce QR code.</li>
+        <li>Sur le téléphone, ouvrez <b>AgenceManager depuis son icône</b> sur l’écran d’accueil (installez-la d’abord si besoin : iPhone, Safari → Partager → Sur l’écran d’accueil ; Android, Chrome → ⋮ → Ajouter à l’écran d’accueil).</li>
+        <li>Réglages → Synchronisation → <b>Scanner le code du Mac</b>, puis visez ce QR code. Sur Android, l’appareil photo Samsung peut aussi le lire : il ouvre le lien de jumelage.</li>
       </ol>
-      <p class="small muted" style="margin:0;text-align:left;align-self:stretch">Pour l’app Mac, qui n’a pas d’appareil photo : <b>copiez le lien</b>, puis collez-le dans l’app (Réglages → Synchronisation → Scanner le code du Mac). Copié sur l’iPhone, il se colle sur le Mac.</p>
+      <p class="small muted" style="margin:0;text-align:left;align-self:stretch">Pour l’app Mac, qui n’a pas d’appareil photo : <b>copiez le lien</b>, puis collez-le dans l’app (Réglages → Synchronisation → Scanner le code du Mac). Copié sur l’iPhone, il se colle sur le Mac ; sur Android, envoyez-le-vous puis collez-le.</p>
       <button class="btn" type="button" data-copier>Copier le lien</button>
       <p class="tiny" style="margin:0;color:var(--danger)">Ce code donne accès à vos données : ne le montrez à personne et fermez cette fenêtre ensuite.</p>
     </div>
@@ -44,7 +44,7 @@ export async function afficherCodeJumelage() {
       const btn = dlg.querySelector('[data-copier]');
       btn.onclick = () => navigator.clipboard.writeText(lien)
         .then(() => { btn.textContent = 'Lien copié ✓ : collez-le dans l’app Mac'; })
-        .catch(() => { btn.textContent = 'Copie impossible : scannez le QR code avec l’iPhone'; });
+        .catch(() => { btn.textContent = 'Copie impossible : scannez le QR code avec le téléphone'; });
     },
   });
 }
@@ -121,10 +121,10 @@ function collerJumelage() {
     <div class="dlg-head"><h2>Coller le lien de jumelage</h2><button class="btn icon ghost" data-close aria-label="Fermer">${ICONES.fermer}</button></div>
     <div class="dlg-body">
       <ol class="steps small" style="margin:0">
-        <li>Sur l’appareil déjà synchronisé (iPhone ou site) : Réglages → Synchronisation → <b>Connecter un autre appareil</b>, puis <b>Copier le lien</b>.</li>
+        <li>Sur l’appareil déjà synchronisé (iPhone, Android ou site) : Réglages → Synchronisation → <b>Connecter un autre appareil</b>, puis <b>Copier le lien</b>.</li>
         <li>Collez-le ici (⌘V). Copié sur l’iPhone, il se colle directement sur le Mac.</li>
       </ol>
-      <p class="tiny faint" style="margin:0">Sans ce bouton sur l’autre appareil : scannez son QR code avec l’appareil photo de l’iPhone, touchez longuement le lien qui s’affiche, puis « Copier ».</p>
+      <p class="tiny faint" style="margin:0">Sans ce bouton sur l’autre appareil : scannez son QR code avec l’appareil photo du téléphone, touchez longuement le lien qui s’affiche, puis « Copier ».</p>
       <form class="row" data-form style="flex-wrap:nowrap"><input type="text" data-lien placeholder="https://…#/jumeler?c=…" autocapitalize="off" spellcheck="false" aria-label="Lien de jumelage"><button class="btn primary" type="submit">Valider</button></form>
     </div>`, {
     onMount: (dlg, fermer) => {
