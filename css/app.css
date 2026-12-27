@@ -287,7 +287,7 @@ details > summary { min-height: 44px; display: flex; align-items: center; font-w
 .sem-t { min-width: 0; font-weight: 700; }
 .sem-t small { color: var(--mut); font-weight: 600; }
 .sem-grille { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 860px) { .sem-grille { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 639px), (max-height: 499px) { .sem-grille { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Équipe ---------- */
 .presence { overflow-x: auto; }
@@ -336,7 +336,10 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
   a.kpi:hover, .grid > .card:not(:has(input, select, textarea)):hover { transform: perspective(700px) rotateX(3deg) translateY(-2px); box-shadow: var(--shadow-up); }
 }
 
-/* ---------- Tablette / mobile ---------- */
+/* ---------- Tablette / mobile ----------
+   Mode téléphone sous 640 px de large (iPhone, Galaxy Fold fermé) ou sous 500 px de haut (téléphone en
+   paysage) ; au-delà, mode tablette (Galaxy Z Fold8 ouvert, environ 700 à 830 px de large). Même règle
+   en JS : ECRAN_TELEPHONE (js/ui/ctx.js). */
 @media (max-width: 1100px) {
   .cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -346,7 +349,7 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
   .kgrid .kpi { grid-column: span 2; }
   .kgrid .kpi:nth-child(n+4) { grid-column: span 3; }
 }
-@media (max-width: 860px) {
+@media (max-width: 639px), (max-height: 499px) {
   .top .capture { display: none; }
   .hacts { flex: none; }
   .wrap { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
@@ -393,8 +396,8 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
   .obj2d { gap: 14px; }
   .obj2d p { font-size: 14px; }
 }
-@media (min-width: 861px) { .only-mobile { display: none !important; } }
-@media (max-width: 860px) { .only-desktop { display: none !important; } }
+@media (min-width: 640px) and (min-height: 500px) { .only-mobile { display: none !important; } }
+@media (max-width: 639px), (max-height: 499px) { .only-desktop { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
 /* ---------- Application Mac (artefact Claude installé) ---------- */
@@ -415,14 +418,14 @@ ol.steps { padding-left: 20px; margin: 6px 0; display: flex; flex-direction: col
 .sem-jour.depot { border-style: dashed; border-color: var(--acc); }
 .sem-jour.survol { background: color-mix(in srgb, var(--acc) 10%, var(--p)); }
 .sem-ici { margin-top: 8px; width: 100%; justify-content: center; }
-@media (max-width: 860px) { .sem-ev .sem-bouger { min-height: 40px; width: 40px; } .sem-grille .sem-ev { padding-right: 46px; min-height: 44px; } }
+@media (max-width: 639px), (max-height: 499px) { .sem-ev .sem-bouger { min-height: 40px; width: 40px; } .sem-grille .sem-ev { padding-right: 46px; min-height: 44px; } }
 
 /* Back office */
 .bo-qui { font-weight: 800; font-size: 15px; margin: 2px 0 4px; }
 .bo-qui.bo-manque, .bo-alerte { color: var(--late); }
 .bo-ferie { background: var(--p2); }
 .bo-panneaux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 860px) { .bo-panneaux { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 639px), (max-height: 499px) { .bo-panneaux { grid-template-columns: minmax(0, 1fr); } }
 .bo-ordre li { gap: 8px; }
 .bo-ordre li.bo-change { background: var(--warn-w); border-radius: 8px; padding: 2px 4px; }
 .bo-conseq { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }

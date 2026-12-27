@@ -1,5 +1,5 @@
 // Données d'exemple, recalées sur la semaine en cours, pour essayer l'app.
-import { addDays, dow, mondayOf, todayISO } from '../core/dates.js';
+import { addDays, dow, isOuvre, mondayOf, todayISO } from '../core/dates.js';
 import { DEFAUT_TACHES_BO, DEFAUT_REGLAGES } from '../core/defaults.js';
 
 export function donneesExemple(store) {
@@ -42,7 +42,9 @@ export function donneesExemple(store) {
   for (const t of DEFAUT_TACHES_BO) store.put('boTaches', t);
   const r = store.reglages();
   store.put('reglages', { ...r, id: 'general', backoffice: { ...DEFAUT_REGLAGES.backoffice, ...(r.backoffice ?? {}), debut: addDays(l, -28), seuil: 3, migreLe: 'exemple' } });
-  const hier = addDays(todayISO(), dow(todayISO()) === 0 ? -3 : dow(todayISO()) === 6 ? -2 : -1); // dernier jour ouvré (dow : 0 = lundi)
+  // Dernier jour ouvré avant aujourd'hui, fériés compris (le dimanche 27 décembre, ce n'est pas le 25).
+  let hier = addDays(todayISO(), -1);
+  while (!isOuvre(hier)) hier = addDays(hier, -1);
   store.put('boJournal', { id: hier, done: { t_mails: { at: '09:12' }, t_alertes: { at: '10:40' } }, vol: { t_mails: 42, t_alertes: 7 }, cpt: { md: 120, mf: 78 }, note: '' });
   store.put('memos', { texte: 'Commander des fournitures pour l’accueil', date: todayISO() });
   store.put('inbox', { texte: 'Entretien avec Léa lundi 9h', source: 'montre', recu: new Date().toISOString(),
