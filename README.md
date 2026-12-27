@@ -133,6 +133,17 @@ Installation : ouvrir l'adresse de l'app dans Chrome sur le téléphone, menu �
 Mise en page : mode téléphone sous 640 px de large ou sous 500 px de haut, mode tablette au-delà. Fold8 fermé (environ 410 à 475 px de large) : mode téléphone, comme l'iPhone. Fold8 ouvert (environ 700 à 830 px en portrait, 930 en paysage) : mode tablette, avec la grille de semaine à cinq colonnes. Plier ou déplier bascule la mise en page sans recharger. Avant cette version, le seuil était à 860 px et le Fold8 ouvert en portrait recevait la mise en page iPhone étirée. Un iPhone en paysage reste en mode téléphone (moins de 500 px de haut).
 
 Limites : les largeurs sont estimées à partir des définitions d'écran (1848 × 2448 px à l'intérieur, 1248 × 1972 px à l'extérieur) et de la densité habituelle de Samsung, sans essai sur l'appareil. Le glisser-déposer du Planning au doigt dépend de Chrome Android (appui long) ; à défaut, toucher la tâche ouvre sa fiche pour changer le jour ou l'heure. Les Raccourcis iPhone (dictée de la montre, import de l'agenda) n'existent pas sur Android.
+
+## Agenda sur Android : AM Agenda et ICSx⁵ (version 1.22.0)
+
+Android n'a pas de Raccourcis. Les deux sens de l'agenda passent par deux apps, et Réglages → Agenda affiche les étapes Android quand AgenceManager est ouvert sur Android.
+
+- **App → calendrier du téléphone :** ICSx⁵ s'abonne au lien .ics déjà publié (calendrier à nommer « AgenceManager », mise à jour toutes les 15 minutes à 1 heure) et l'affiche dans Samsung Calendar.
+- **Calendrier du téléphone → app :** AM Agenda (`android/`), petite app sans bibliothèque externe. Elle lit les rendez-vous des 31 prochains jours dans les calendriers choisis (réunions Outlook comprises si Outlook synchronise ses calendriers avec Android), écarte les annulés et les refusés, et les envoie au dépôt de données dans le format du Raccourci iPhone (issue « Agenda », remplacée tant qu'AgenceManager ne l'a pas lue). Envoi automatique toutes les 1 à 12 heures, ou à la demande.
+
+Construction : `.github/workflows/agenda-android.yml` teste la mise en forme (`android/format`, test Kotlin et `tests/agendaAndroid.test.mjs` sur le même fichier attendu), construit l'APK et le publie sur la release `agenda-android`. La publication exige deux secrets du dépôt, `AGENDA_KEYSTORE_B64` et `AGENDA_KEYSTORE_PASSWORD` : sans la même clé de signature, Android refuse les mises à jour. Sans ces secrets, l'APK de débogage est seulement joint au build.
+
+Limites : non essayée sur un vrai téléphone ; l'économiseur de batterie de Samsung peut retarder l'envoi automatique (régler l'app sur « Non restreinte ») ; la clé GitHub est stockée sans chiffrement supplémentaire dans l'espace privé de l'app.
 **Calendrier → App.** Un Raccourci (« Agenda vers AgenceManager », étapes dans Réglages) lit les rendez-vous des 31 prochains jours, hors calendrier « AgenceManager », et les dépose dans le dépôt privé (issue « Agenda »). À la synchro, l'app remplace les rendez-vous à venir par ce nouvel instantané, ce qui reprend aussi les déplacements et suppressions. Ils apparaissent hachurés, en lecture seule, et comptent dans les conflits et la recherche de créneaux libres. Une automatisation iOS (*Heure de la journée*, *Exécuter immédiatement*) peut le lancer chaque matin.
 
 ## Territoire et fuseau horaire
