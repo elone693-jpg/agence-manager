@@ -190,6 +190,14 @@ test('jours fériés : Guadeloupe (27 mai légal) et jours chômés d’usage à
   assert.equal(ferie('2026-05-27'), null);
 });
 
+test('jour chômé d’usage : Mi-Carême, troisième jeudi de carême, seulement si coché', () => {
+  const f = (an, usages) => feries(an, { territoire: 'guadeloupe', usages });
+  assert.equal(f(2026, ['miCareme'])['2026-03-12'], 'Mi-Carême');
+  assert.equal(f(2027, ['miCareme'])['2027-03-04'], 'Mi-Carême');
+  assert.equal(f(2027, ['cendres'])['2027-02-10'], 'Mercredi des Cendres');
+  assert.equal(f(2027, ['cendres'])['2027-03-04'], undefined);
+});
+
 test('heure murale ↔ UTC', () => {
   assert.equal(murVersUtc('2026-10-23', '09:00', 'Europe/Paris').toISOString(), '2026-10-23T07:00:00.000Z');
   assert.equal(murVersUtc('2026-10-26', '09:00', 'Europe/Paris').toISOString(), '2026-10-26T08:00:00.000Z');

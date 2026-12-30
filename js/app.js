@@ -36,7 +36,7 @@ import { deplacerOccurrence } from './core/recurrentes.js';
 import { heureDepuisY, planDeplacement, planEchange } from './core/glisser.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
-const VERSION = '1.22.1';
+const VERSION = '1.22.2';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
