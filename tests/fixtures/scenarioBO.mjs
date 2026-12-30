@@ -5,7 +5,7 @@ export function scenario(parJour) {
   const m = (nom, ordre, extra = {}) => ({ nom, actif: true, debut: '', fin: '', ordre, ...extra });
   return payload({
     equipe: {
-      lea: m('Léa', 1), bas: m('Bastien', 2, { eviter: [0] }), car: m('Carla', 3), dav: m('David', 4, { fin: '2026-12-31' }),
+      lea: m('Léa', 1), bas: m('Anatole', 2, { eviter: [0] }), car: m('Carla', 3), dav: m('David', 4, { fin: '2026-12-31' }),
       eve: m('Ève', 5), nou: m('Nouveau', 6, { doublure: { tuteur: 'lea', jusqu: '2026-11-15' } }),
     },
     absences: {

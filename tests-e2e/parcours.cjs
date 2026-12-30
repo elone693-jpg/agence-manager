@@ -75,7 +75,7 @@ async function deplacerParBouton(page, selecteur) {
     const { scenario } = await import(require('node:url').pathToFileURL(path.join(__dirname, '..', 'tests', 'fixtures', 'scenarioBO.mjs')).href);
     const graine = {
       bo: JSON.stringify({ payload: scenario(1), sha: 'e2e', lu: '2026-12-15T09:00:00.000Z', jours: null, calculeLe: '' }),
-      donnees: JSON.stringify({ equipe: { x: { prenom: 'Léa', nom: 'Martin', actif: true, _t: 1 }, y: { prenom: 'Bastien', nom: 'Roux', actif: true, _t: 1 } } }),
+      donnees: JSON.stringify({ equipe: { x: { prenom: 'Léa', nom: 'Martin', actif: true, _t: 1 }, y: { prenom: 'Anatole', nom: 'Roux', actif: true, _t: 1 } } }),
     };
     const ctxRep = await navigateur.newContext({ viewport: { width: 1400, height: 900 } }), rep = await ctxRep.newPage();
     await ctxRep.addInitScript(g => {

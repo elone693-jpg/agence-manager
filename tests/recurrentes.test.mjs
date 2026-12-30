@@ -31,7 +31,7 @@ test('absence du matin et point à 14 h : pas de conflit', () => {
 });
 
 test('réunion d’équipe : une seule absence ne la déplace pas, toute l’équipe absente oui', () => {
-  const t = hebdo({ collabs: ['lea', 'bastien'] });
+  const t = hebdo({ collabs: ['lea', 'anatole'] });
   assert.equal(occurrencesAReplanifier([t], o({ absence: (c, d) => (c === 'lea' && d === '2026-12-14' ? 'journee' : null) })).length, 0);
   const r = occurrencesAReplanifier([t], o({ absence: (c, d) => (d === '2026-12-14' ? 'journee' : null) }));
   assert.equal(r.length, 1);
