@@ -1,6 +1,6 @@
 // État partagé de l'application : données, préférences d'affichage, synchro, et raccourcis de lecture.
 
-import { Store, sameData, uid } from '../core/store.js';
+import { Store, assainir, sameData, uid } from '../core/store.js';
 import { todayISO, mondayOf, isOuvre, addDays, dow, TERRITOIRES, territoireDuFuseau, fuseauAppareil, configurerFeries } from '../core/dates.js';
 import { instances, conflits, conflitsTache } from '../core/agenda.js';
 import { absencesLe, nomComplet, moiDe } from '../core/equipe.js';
@@ -20,7 +20,8 @@ const CLE_UI = 'am:ui';
 const lire = cle => { try { return JSON.parse(localStorage.getItem(cle) ?? 'null'); } catch { return null; } };
 const ecrire = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); return true; } catch { return false; } };
 
-export const store = new Store(lire(CLE_DONNEES) ?? undefined);
+const donneesLocales = () => { const d = lire(CLE_DONNEES); try { return d ? assainir(d) : undefined; } catch { return undefined; } };
+export const store = new Store(donneesLocales());
 
 // Obligations ajoutées après la première version : présentes sur tous les appareils, datées de 1
 // pour ne jamais écraser un réglage déjà fait ailleurs.
@@ -164,6 +165,15 @@ export const sync = {
   set(etat, message) { this.etat = etat; this.message = message; for (const fn of this.listeners) fn(); },
   onChange(fn) { this.listeners.add(fn); },
 
+  // Le dépôt doit être privé : contrôlé au premier envoi, puis chaque heure (il a pu être rendu public depuis).
+  controle: { cle: '', le: 0 },
+  async controlerDepot(gh, cfg) {
+    const cle = `${cfg.owner}/${cfg.repo}`;
+    if (this.controle.cle === cle && Date.now() - this.controle.le < 3600000) return;
+    await gh.verifier();
+    this.controle = { cle, le: Date.now() };
+  },
+
   async lancer() {
     const cfg = this.config();
     if (!cfg?.token) return this.set('off', 'Synchro désactivée');
@@ -174,6 +184,7 @@ export const sync = {
     this.set('encours', 'Synchronisation…');
     try {
       const gh = new GitHubSync(cfg);
+      await this.controlerDepot(gh, cfg);
       // 1. Dictées en attente → éléments locaux (ids déterministes).
       // Les issues « Agenda » viennent du Raccourci d'import de l'agenda iPhone.
       const dictees = await gh.dictees();
@@ -254,6 +265,15 @@ async function publierCalendrierSiBesoin(gh) {
       ? 'Calendrier non publié : ajoutez l’autorisation « Gists » (lecture et écriture) à votre clé d’accès.'
       : `Calendrier non publié : ${e.message}`;
   }
+}
+// Arrêt de la publication : le lien est supprimé chez GitHub, sinon il resterait lisible avec ses anciennes versions.
+export async function arreterCalendrier() {
+  const r = store.reglages(), id = r.calendrier?.gistId, cfg = sync.config();
+  if (id && cfg?.token) await new GitHubSync(cfg).supprimerCalendrier(id);
+  const { gistId: _g, url: _u, ...reste } = store.reglages().calendrier ?? {};
+  store.put('reglages', { ...store.reglages(), id: 'general', calendrier: { ...reste, actif: false } });
+  localStorage.removeItem('am:ics');
+  calendrier.message = '';
 }
 const hashTexte = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
 

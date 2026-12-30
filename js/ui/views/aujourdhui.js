@@ -95,8 +95,8 @@ export function render() {
 
     ${memos.length ? `<section class="card span-2"><header><h2>Mémos</h2></header>
       <div class="list">${memos.map(m => `<div class="item" style="cursor:default"><div class="what"><div class="title" style="white-space:normal">${esc(m.texte)}</div><div class="meta">${esc(fmtJour(m.date))}</div></div>
-        <button class="btn small ghost" data-act="memo-en-tache" data-id="${m.id}">En tâche</button>
-        <button class="btn small ghost" data-act="suppr-memo" data-id="${m.id}" aria-label="Supprimer le mémo">✕</button></div>`).join('')}</div></section>` : ''}
+        <button class="btn small ghost" data-act="memo-en-tache" data-id="${esc(m.id)}">En tâche</button>
+        <button class="btn small ghost" data-act="suppr-memo" data-id="${esc(m.id)}" aria-label="Supprimer le mémo">✕</button></div>`).join('')}</div></section>` : ''}
   </div>`;
 }
 
@@ -127,9 +127,9 @@ function carteObjectifs(objectifs, aDate) {
   const deja3d = Stage.stats().ok === true;
   derniereScene = { pct, fait, total, aDate, cols: objectifs.map(o => ({ l: nomCourt(o.nom), c: o.couleur, val: o.fait, obj: o.obj })) };
   return `<section class="card span-2" id="carte-objectifs">
-    <header><h2>Objectifs du mois</h2><span class="ct"><span data-cu="obj-fait">${fait}</span> / ${total} · ${pct} %</span></header>
+    <header><h2>Objectifs du mois</h2><span class="ct"><span data-cu="obj-fait">${fait}</span> / ${esc(total)} · ${pct} %</span></header>
     <div class="objslot${deja3d ? ' has3d' : ''}" id="objslot" role="img" aria-label="${esc(`Objectifs du mois : ${fait} réalisés sur ${total}, soit ${pct} %`)}">
-      <div class="obj2d"><div class="e2ring" style="--pc:${Math.min(100, pct)}"><div><b>${pct} %</b><small>${fait} / ${total} réalisés</small></div></div>
+      <div class="obj2d"><div class="e2ring" style="--pc:${Math.min(100, pct)}"><div><b>${pct} %</b><small>${fait} / ${esc(total)} réalisés</small></div></div>
         <p>${aDate === null ? '' : `À date, <b>${Math.round(aDate * 100)} %</b> des jours ouvrés du mois sont passés.`}</p></div>
     </div>
     <div class="pgs">${objectifs.map(o => {
@@ -138,8 +138,8 @@ function carteObjectifs(objectifs, aDate) {
       return `<div class="pg" style="--c:${esc(o.couleur)}">
         <span class="sl"><i class="sq"></i><span>${esc(o.nom)}</span></span>
         <div class="ptrack"><span style="width:${Math.min(100, Math.round((o.fait / o.obj) * 100))}%"></span>${aDate === null ? '' : `<i class="mark" style="left:${(aDate * 100).toFixed(1)}%" title="Attendu à date : ${attendu}"></i>`}</div>
-        <b><span data-cu="obj-${esc(o.id)}">${o.fait}</span> / ${o.obj}</b>
-        <small class="${ok ? 'up' : ''}">${ok ? 'Objectif atteint' : `${attendu === null ? '' : `À date : ${attendu} attendu${attendu > 1 ? 's' : ''} · `}reste ${o.obj - o.fait}`}</small>
+        <b><span data-cu="obj-${esc(o.id)}">${esc(o.fait)}</span> / ${esc(o.obj)}</b>
+        <small class="${ok ? 'up' : ''}">${ok ? 'Objectif atteint' : `${attendu === null ? '' : `À date : ${attendu} attendu${attendu > 1 ? 's' : ''} · `}reste ${esc(o.obj - o.fait)}`}</small>
       </div>`;
     }).join('')}</div>
   </section>`;

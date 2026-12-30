@@ -10,8 +10,12 @@ class Reglages(ctx: Context) {
         get() = p.getString("depot", "") ?: ""
         set(v) = p.edit().putString("depot", v.trim().removePrefix("https://github.com/").trim('/')).apply()
     var cle: String
-        get() = p.getString("cle", "") ?: ""
-        set(v) = p.edit().putString("cle", v.trim()).apply()
+        get() {
+            // Versions précédentes : clé en clair, chiffrée à la première lecture.
+            p.getString("cle", null)?.let { ancienne -> runCatching { cle = ancienne }; return ancienne }
+            return p.getString("cle_chiffree", null)?.let { Coffre.dechiffrer(it) } ?: ""
+        }
+        set(v) = p.edit().putString("cle_chiffree", Coffre.chiffrer(v.trim())).remove("cle").apply()
     /** Calendriers décochés (identifiants Android). Un calendrier ajouté plus tard est inclus d'office. */
     var exclus: Set<Long>
         get() = (p.getStringSet("exclus", emptySet()) ?: emptySet()).mapNotNull { it.toLongOrNull() }.toSet()

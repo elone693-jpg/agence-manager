@@ -12,6 +12,33 @@ export const COLLECTIONS = ['equipe', 'taches', 'absences', 'obligations', 'inbo
 const PAR_CHAMP = new Set(['reglages', 'taches', 'absences', 'equipe']);
 const PURGE_SUPPRESSIONS_JOURS = 90;
 
+// Clés qui atteindraient Object.prototype pendant une fusion : jamais lues dans des données reçues.
+const CLES_INTERDITES = new Set(['__proto__', 'constructor', 'prototype']);
+const cheminSur = ch => !ch.split('.').some(k => CLES_INTERDITES.has(k));
+
+// Données venues de l'extérieur (dépôt, sauvegarde importée, copie du Mac) : objet de collections attendu,
+// clés dangereuses retirées à tous les niveaux, identifiants limités (ils finissent dans des attributs HTML).
+const ID_SUR = /^[^<>"'`&\s]{1,200}$/;
+const objet = v => v && typeof v === 'object' && !Array.isArray(v);
+function nettoyer(v, profondeur = 0) {
+  if (profondeur > 20) return null;
+  if (Array.isArray(v)) return v.map(x => nettoyer(x, profondeur + 1));
+  if (!objet(v)) return v;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) if (cheminSur(k)) out[k] = nettoyer(x, profondeur + 1);
+  return out;
+}
+export function assainir(data) {
+  if (!objet(data)) throw new Error('Fichier de données illisible.');
+  const out = {};
+  for (const [col, elements] of Object.entries(data)) {
+    if (!cheminSur(col) || !objet(elements)) continue;
+    out[col] = {};
+    for (const [id, el] of Object.entries(elements)) if (cheminSur(id) && ID_SUR.test(id) && objet(el)) out[col][id] = nettoyer(el);
+  }
+  return out;
+}
+
 export const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
 
 export function emptyData(now = Date.now()) {
@@ -79,9 +106,11 @@ export class Store {
 export function merge(a, b, now = Date.now()) {
   const out = {};
   for (const c of new Set([...COLLECTIONS, ...Object.keys(a ?? {}), ...Object.keys(b ?? {})])) {
+    if (!cheminSur(c)) continue;
     const A = a?.[c] ?? {}, B = b?.[c] ?? {};
     out[c] = {};
     for (const id of new Set([...Object.keys(A), ...Object.keys(B)])) {
+      if (!cheminSur(id)) continue;
       const x = A[id], y = B[id];
       const win = PAR_CHAMP.has(c) && x && y && !x._del && !y._del ? fusionChamps(x, y)
         : !x ? y : !y ? x : (y._t > x._t ? y : x);
@@ -125,6 +154,7 @@ function fusionChamps(x, y) {
   const cx = chemins(x), cy = chemins(y);
   const plat = {}, tf = {};
   for (const ch of new Set([...Object.keys(cx), ...Object.keys(cy), ...Object.keys(tfValide(x) ? x._tf : {}), ...Object.keys(tfValide(y) ? y._tf : {})])) {
+    if (!cheminSur(ch)) continue;
     const tx = dateDe(x, ch), ty = dateDe(y, ch);
     // À égalité de date, on départage par la valeur pour que fusion(a, b) = fusion(b, a).
     const prendY = ty > tx || (ty === tx && stable(cy[ch]) > stable(cx[ch]));

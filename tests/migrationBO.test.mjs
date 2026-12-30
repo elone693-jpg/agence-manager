@@ -8,7 +8,7 @@ import { planReprise, couvre, entreeDeReprise, comparer, ecrireReprise, repriseA
 import { Store } from '../js/core/store.js';
 import { scenario } from './fixtures/scenarioBO.mjs';
 
-const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
+const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.txt', 'utf8');
 const vers = id => `bo-${id}`;
 
 test('planReprise : doublon si AgenceManager couvre tout, chevauchement sinon', () => {

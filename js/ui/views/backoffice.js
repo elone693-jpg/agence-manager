@@ -166,8 +166,8 @@ function panneauFixes() {
 function panneauRisques() {
   const d = today(), e = entreeBO();
   const r = joursARisque(planBO(d, addDays(d, 91)), e.equipe, { seuil: reglagesBO().seuil });
-  const ligne = x => `<li><a href="#/backoffice" data-act="bo-aller" data-date="${x.d}">${esc(majuscule(nomJour(dow(x.d)).slice(0, 3)))}. ${esc(fmtCourt(x.d))}</a>
-    <span class="pill ${x.level === 'crit' ? 'danger' : 'warn'}">${x.level === 'crit' ? 'Back office non couvert' : `${String(x.eff).replace('.', ',')} présent(s) sur ${x.seuil} attendus`}</span></li>`;
+  const ligne = x => `<li><a href="#/backoffice" data-act="bo-aller" data-date="${esc(x.d)}">${esc(majuscule(nomJour(dow(x.d)).slice(0, 3)))}. ${esc(fmtCourt(x.d))}</a>
+    <span class="pill ${x.level === 'crit' ? 'danger' : 'warn'}">${x.level === 'crit' ? 'Back office non couvert' : `${String(x.eff).replace('.', ',')} présent(s) sur ${esc(x.seuil)} attendus`}</span></li>`;
   return `<section class="card"><header><h2>Jours à risque (3 mois)</h2></header>
     ${r.length ? `<ul class="stack" style="list-style:none;padding:0;margin:0">${r.slice(0, 15).map(ligne).join('')}</ul>${r.length > 15 ? `<p class="tiny faint">et ${r.length - 15} autre(s)</p>` : ''}`
       : '<p class="muted" style="margin:0">Aucun jour sous le seuil d’effectif ni sans back office.</p>'}</section>`;
