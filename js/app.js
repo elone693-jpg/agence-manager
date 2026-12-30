@@ -16,7 +16,7 @@ import * as vBackoffice from './ui/views/backoffice.js';
 import * as vBoAnalyses from './ui/views/boAnalyses.js';
 import { saisirJournal } from './ui/views/carteBO.js';
 import { boActif } from './ui/bo.js';
-import { ouvrirJourBO } from './ui/formsBO.js';
+import { ouvrirJourBO, ecrireJoursFixes } from './ui/formsBO.js';
 import { imprimerMois, imprimerBureaux } from './ui/impressionBO.js';
 import { analyser } from './core/voix.js';
 import { creneauLibre, champsDate } from './core/agenda.js';
@@ -36,7 +36,7 @@ import { deplacerOccurrence } from './core/recurrentes.js';
 import { heureDepuisY, planDeplacement, planEchange } from './core/glisser.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
-const VERSION = '1.22.2';
+const VERSION = '1.23.0';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -199,6 +199,12 @@ const ACTIONS = {
     store.patch('taches', el.dataset.id, { ...champsDate(avant, el.dataset.date), debut: el.dataset.debut, fin: el.dataset.fin, moisRattache: rattache });
     toast(`Déplacé au ${fmtJour(el.dataset.date)} à ${fmtHeure(el.dataset.debut)}`, { action: 'Annuler', onAction: () => store.patch('taches', avant.id, { date: avant.date, au: avant.au, debut: avant.debut, fin: avant.fin, moisRattache: avant.moisRattache }) });
   },
+  // Moment laissé exprès un jour de back office : plus proposé, tant que sa date ne change pas.
+  'planif-garder-bo': el => {
+    const t = store.get('taches', el.dataset.id);
+    store.patch('taches', t.id, { gardeBO: t.date });
+    toast('Date gardée', { action: 'Annuler', onAction: () => store.patch('taches', t.id, { gardeBO: t.gardeBO }) });
+  },
   // Occurrence d'une tâche répétée tombée sur une absence : déplacée seule, ou annulée pour cette fois.
   'occ-deplacer': el => {
     const t = store.get('taches', el.dataset.id), occAvant = t.occ;
@@ -277,6 +283,14 @@ const ACTIONS = {
     ui.boOrdre = null;
     toast(`Nouvel ordre de passage appliqué à partir du ${fmtJour(depuis)}.`);
   },
+  'bo-fixe-annuler': () => { ui.boFixes = null; rendre(); },
+  'bo-fixe-appliquer': () => {
+    const { from, liste, nouvelle, change } = vBackoffice.brouillonFixes();
+    ui.boFixes = null;
+    if (!change.length) return rendre();
+    ecrireJoursFixes(nouvelle);
+    toast(`Jours fixes appliqués à partir du ${fmtJour(from)}`, { action: 'Annuler', onAction: () => ecrireJoursFixes(liste) });
+  },
   'saisie-masse': () => ouvrirSaisieMasse(),
   'bo-tache-ajout': () => { const ts = store.list('boTaches'); store.put('boTaches', { nom: 'Nouvelle tâche', desc: '', creneau: 'matin', ordre: Math.max(0, ...ts.map(t => t.ordre ?? 0)) + 1 }); },
   'bo-tache-suppr': el => { const t = store.get('boTaches', el.dataset.id); store.remove('boTaches', el.dataset.id); toast('Tâche supprimée', { action: 'Annuler', onAction: () => store.put('boTaches', t) }); },
@@ -352,6 +366,8 @@ document.addEventListener('change', async e => {
   }
   if (k === 'bo-tache') store.patch('boTaches', el.dataset.id, { [el.dataset.k]: el.dataset.num != null ? Number(el.value) || 0 : el.value });
   if (k === 'bo-ordre-depuis' && ui.boOrdre) { ui.boOrdre = { ...ui.boOrdre, applyFrom: el.value || ui.boOrdre.from }; rendre(); }
+  if (k === 'bo-fixe-jour') { vBackoffice.choisirFixe(Number(el.dataset.jour), el.value); rendre(); }
+  if (k === 'bo-fixe-depuis') { vBackoffice.daterFixes(el.value); rendre(); }
   if (k === 'territoire') store.put('reglages', { ...r, id: 'general', territoire: el.value, usagesFeries: [] });
   if (k === 'usage-ferie') {
     const u = new Set(r.usagesFeries ?? []);

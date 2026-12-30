@@ -1,8 +1,8 @@
 // Back office : modifications du Planning (échange ou décalage d'un jour, calendrier, ordre de passage)
 // et leurs conséquences sur les semaines suivantes. Fonctions pures : elles renvoient de nouvelles tables.
 
-import { addDays, mondayOf } from './dates.js';
-import { calculerRotation, dutyIds } from './rotation.js';
+import { addDays, dow, mondayOf } from './dates.js';
+import { calculerRotation, dutyIds, fixeLe, fixesAu } from './rotation.js';
 
 // ids === null : le jour revient à la rotation automatique ; une semaine sans cellule disparaît.
 export function poserAffectation(affectations, date, ids, mode = 'echange') {
@@ -13,6 +13,17 @@ export function poserAffectation(affectations, date, ids, mode = 'echange') {
   return out;
 }
 
+// « Tous les <jour de semaine de date> à partir de date, c'est collab » ('' = la rotation décide).
+// Remplace ce qui était prévu pour ce jour de semaine à partir de la date ; ce qui précède est gardé.
+export function poserJourFixe(joursFixes, date, collab) {
+  const jour = dow(date), reste = (joursFixes ?? []).filter(f => f.jour !== jour || f.depuis < date);
+  return fixeLe(reste, date) === collab ? reste : [...reste, { jour, collab, depuis: date }];
+}
+export const joursFixesActuels = fixesAu;
+
+// Premières dates d'un jour de semaine (dates[jour] ≥ depuis) : pour régler la semaine entière d'un coup.
+export const premierJour = (jour, depuis) => addDays(depuis, (jour - dow(depuis) + 7) % 7);
+
 // etat : 'ferme' | 'ouvert' | null (retour au calendrier normal).
 export function poserCalendrier(calendrier, date, etat, motif = '') {
   const out = { ...calendrier };
@@ -21,7 +32,7 @@ export function poserCalendrier(calendrier, date, etat, motif = '') {
 }
 
 // Jours dont la personne de back office change entre deux versions de l'entrée (12 au plus, comme l'ancien outil).
-// avant / apres : { affectations?, ordres?, ferie? } remplaçant les champs de l'entrée.
+// avant / apres : { affectations?, ordres?, ferie?, reglages? } remplaçant les champs de l'entrée.
 export function consequences(entree, { date, jours = 28, avant = {}, apres = {} }) {
   const to = addDays(date, jours - 1);
   const p0 = calculerRotation({ ...entree, ...avant, from: date, to });

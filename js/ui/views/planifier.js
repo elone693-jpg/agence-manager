@@ -113,7 +113,7 @@ export function render() {
   </div>
 
   ${repl.length ? `<section class="card" style="margin-bottom:16px;border-color:var(--warn)">
-    <header><h2>À replanifier <span class="pill warn">${repl.length}</span></h2><span class="small muted">Une absence tombe sur un moment prévu</span></header>
+    <header><h2>À replanifier <span class="pill warn">${repl.length}</span></h2><span class="small muted">Une absence ou un tour de back office tombe sur un moment prévu</span></header>
     <div class="list">${repl.map(r => `<div class="item" style="cursor:default;flex-wrap:wrap">
       <div class="what" style="min-width:200px"><div class="title">${esc(r.tache.titre)}</div>
         <div class="meta">Prévu ${esc(fmtJour(r.tache.date))} · ${esc(fmtHeure(r.tache.debut))} — ${esc(nomCollab(r.tache.collab, true))} ${esc(r.raison)}</div></div>
@@ -121,6 +121,7 @@ export function render() {
         : r.abandon
           ? `<span class="pill">${esc(r.raisonAbandon)}</span><button class="btn small primary" data-act="planif-abandonner" data-id="${esc(r.tache.id)}" data-motif="${esc(r.raisonAbandon)}">Abandonner ce moment</button>`
           : '<span class="pill danger">Aucune date libre ce mois-ci ni début du mois suivant</span>'}
+      ${r.motif === 'bo' ? `<button class="btn small" data-act="planif-garder-bo" data-id="${esc(r.tache.id)}">Garder cette date</button>` : ''}
       ${r.proposition?.moisSuivant ? `<span class="pill warn">Reporté en ${esc(fmtMois(r.proposition.date))}, compte pour ${esc(fmtMois(r.proposition.moisRattache))}</span>` : ''}
       <button class="btn small" data-act="ouvrir-tache" data-id="${esc(r.tache.id)}" data-occ="">Ouvrir</button>
     </div>`).join('')}</div>

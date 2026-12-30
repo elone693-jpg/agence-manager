@@ -159,6 +159,8 @@ export function proposerMois(o) {
  * Moments déjà planifiés qui tombent pendant une absence : propose la date libre la plus proche
  * dans le même mois (avant ou après, jamais avant « depuis »), à la même heure si possible ;
  * à défaut, les premiers jours du mois suivant (o.moisSuivant === false pour l'interdire).
+ * De même (motif: 'bo', option o.eviterBO) pour un moment tombé un jour de back office du collaborateur, seulement si une date
+ * sans back office existe dans le mois et que cette date n'a pas été gardée exprès (tache.gardeBO === tache.date).
  * La proposition porte moisRattache : le mois auquel le moment compte.
  * Long arrêt (o.dureeAbsence(collab, date) ≥ o.seuilLongArret jours) et plus de date dans le mois :
  * pas de report, abandon: true (le moment de ce mois est perdu, celui du mois suivant reste à planifier).
@@ -171,9 +173,11 @@ export function aReplanifier(taches, o) {
     const s = toMin(t.debut || '09:00'), e = toMin(t.fin || t.debut || '10:00');
     const absC = o.absence(t.collab, t.date), absM = o.absenceManager?.(t.date) ?? null;
     const collabAbsent = absC && touche(absC, s, e), managerAbsentLa = absM && touche(absM, s, e);
-    if (!collabAbsent && !managerAbsentLa) continue;
-    const abs = collabAbsent ? absC : absM;
     const mois = t.date.slice(0, 7);
+    const enService = p => !!p && touche(p, s, e);
+    const surBO = !collabAbsent && !managerAbsentLa && !!o.eviterBO && t.gardeBO !== t.date && enService(o.service?.(t.collab, t.date));
+    if (!collabAbsent && !managerAbsentLa && !surBO) continue;
+    const abs = collabAbsent ? absC : absM;
     // Mois auquel le moment appartient : il reste « l'entretien de décembre » même s'il a déjà glissé en janvier.
     const moisRattache = t.moisRattache ?? mois;
     const commun = { ...o, collabs: [{ id: t.collab }], activites: [t.activite], existant: () => null,
@@ -181,6 +185,13 @@ export function aReplanifier(taches, o) {
       occupe: d => o.occupe(d).filter(([a, b]) => !(d === t.date && a === toMin(t.debut) && b === toMin(t.fin))),
       moments: d => Math.max(0, o.moments(d) - (d === t.date ? 1 : 0)) };
     let [p] = proposerMois({ ...commun, mois, pres: t.date, heurePreferee: t.debut });
+    if (surBO) {
+      // Le collaborateur est là : on ne propose que s'il existe, dans le même mois, une date sans back office.
+      if (p?.statut !== 'propose' || o.service(t.collab, p.date)) continue;
+      out.push({ tache: t, motif: 'bo', raison: 'est de back office ce jour-là', parManager: false, abandon: false, raisonAbandon: '',
+        proposition: { date: p.date, debut: p.debut, fin: p.fin, notes: p.notes, moisRattache, moisSuivant: false } });
+      continue;
+    }
     let notesSuivant = [];
     // Long arrêt du collaborateur (maladie, maternité…) et plus rien dans le mois : le moment du mois est abandonné, pas reporté.
     const duree = collabAbsent ? (o.dureeAbsence?.(t.collab, t.date) ?? 0) : 0;
@@ -194,7 +205,7 @@ export function aReplanifier(taches, o) {
       notesSuivant = [`Reporté au mois suivant : plus de date libre en ${fmtMois(mois)}`];
     }
     const quand = abs === 'journee' ? 'toute la journée' : abs === 'matin' ? 'le matin' : 'l’après-midi';
-    out.push({ tache: t, raison: collabAbsent ? `absent(e) ${quand}` : `: vous êtes absent(e) ${quand}`, parManager: !collabAbsent,
+    out.push({ tache: t, motif: 'absence', raison: collabAbsent ? `absent(e) ${quand}` : `: vous êtes absent(e) ${quand}`, parManager: !collabAbsent,
       abandon, raisonAbandon: abandon ? `Arrêt de ${duree} jours : plus de date possible en ${fmtMois(mois)}` : '',
       proposition: p?.statut === 'propose'
         ? { date: p.date, debut: p.debut, fin: p.fin, notes: [...notesSuivant, ...p.notes], moisRattache, moisSuivant: p.date.slice(0, 7) !== mois }
