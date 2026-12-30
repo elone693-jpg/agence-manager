@@ -63,7 +63,7 @@ test('correspondance des noms : prénom seul, nom complet, orthographe voisine �
 });
 
 test('moteur réel du back office : une personne par jour, jamais une absente, jours fériés vides', () => {
-  const html = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
+  const html = readFileSync('tests/fixtures/rotation-back-office.txt', 'utf8');
   const jours = executerMoteur(html, payload, { today: '2026-12-06', from: '2026-12-07', to: '2026-12-31' });
   const services = servicesBO(jours);
   const ouvres = Object.keys(services);

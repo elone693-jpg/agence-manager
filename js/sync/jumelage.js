@@ -11,6 +11,9 @@ export function lienJumelage({ owner, repo, token }, base) {
   return `${base.replace(/#.*$/, '')}#/jumeler?c=${c}`;
 }
 
+// Mêmes caractères que GitHub : un code ne peut pas viser une autre adresse de l'API.
+const NOM = /^[A-Za-z0-9._-]{1,100}$/;
+
 // Texte scanné ou adresse ouverte → configuration { owner, repo, token }, ou null si ce n'est pas un code valide.
 export function lireJumelage(texte) {
   const m = /[#?&]\/?(?:jumeler\?)?c=([A-Za-z0-9_-]+)/.exec(String(texte ?? ''));
@@ -18,6 +21,7 @@ export function lireJumelage(texte) {
   try {
     const j = JSON.parse(fromB64url(m[1]));
     if (j.v !== 1 || !j.o || !j.r || !j.t) return null;
-    return { owner: String(j.o), repo: String(j.r), token: String(j.t) };
+    const cfg = { owner: String(j.o), repo: String(j.r), token: String(j.t) };
+    return NOM.test(cfg.owner) && NOM.test(cfg.repo) && !/^\.+$/.test(cfg.repo) && /^[\w-]{1,255}$/.test(cfg.token) ? cfg : null;
   } catch { return null; }
 }

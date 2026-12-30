@@ -127,6 +127,21 @@ async function deplacerParBouton(page, selecteur) {
     });
     await ctxRep.close();
 
+    await etape('Lien de jumelage inconnu : « Annuler » n’envoie rien et garde la connexion', async () => {
+      const ctx = await navigateur.newContext(), page = await ctx.newPage(), appels = [];
+      await ctx.route(/^https:\/\/api\.github\.com/, r => { appels.push(r.request().url()); return r.abort(); });
+      await page.goto(`${URL}#/aujourdhui`); await page.waitForSelector('[data-act="charger-exemple"]');
+      await page.click('[data-act="charger-exemple"]'); await page.waitForTimeout(400);
+      const code = Buffer.from(JSON.stringify({ v: 1, o: 'inconnu', r: 'depot', t: 'jeton' })).toString('base64url');
+      await page.goto(`${URL}?lien#/jumeler?c=${code}`); await page.waitForSelector('#dlg[open] [data-choix]');
+      verifier((await page.locator('#dlg').innerText()).includes('inconnu/depot'), 'dépôt visé non affiché');
+      await page.click('#dlg [data-close]'); await page.waitForTimeout(500);
+      verifier(!appels.length, `appels envoyés : ${appels}`);
+      verifier(await page.evaluate(() => localStorage.getItem('am:sync')) === null, 'appareil connecté malgré « Annuler »');
+      verifier(await page.evaluate(() => new Promise(r => { const d = document.createElement('div'); d.innerHTML = '<img src="x" onerror="window.piege=1">'; document.body.append(d); setTimeout(() => r(!window.piege), 300); })), 'la politique de sécurité laisse passer un script en ligne');
+      await ctx.close();
+    });
+
     const mac = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
     for (const e of ECRANS) {
       await etape(`Mac : écran ${e} affiché sans erreur`, async () => {

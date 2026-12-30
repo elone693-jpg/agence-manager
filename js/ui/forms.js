@@ -51,7 +51,7 @@ export function ouvrirTache({ id = null, occ = null, preset = {}, onSave } = {})
         <label class="field f-2"><span>Priorité</span><select name="prio">${opts(PRIOS, t.prio)}</select></label>
       </div>
       <div class="stack"><span class="small muted" style="font-weight:600">Collaborateurs concernés</span>
-        <div class="chips" id="t-collabs">${equipeActive().map(c => `<button type="button" class="chip" data-collab="${c.id}" aria-pressed="${t.collabs?.includes(c.id)}"><span class="dot" style="--c:${esc(teinteCollab(c.couleur))}"></span>${esc(nomComplet(c))}</button>`).join('') || '<span class="small faint">Ajoutez votre équipe dans l’onglet Équipe.</span>'}</div>
+        <div class="chips" id="t-collabs">${equipeActive().map(c => `<button type="button" class="chip" data-collab="${esc(c.id)}" aria-pressed="${t.collabs?.includes(c.id)}"><span class="dot" style="--c:${esc(teinteCollab(c.couleur))}"></span>${esc(nomComplet(c))}</button>`).join('') || '<span class="small faint">Ajoutez votre équipe dans l’onglet Équipe.</span>'}</div>
         <label class="check" data-retire-bo><input type="checkbox" name="retireBO" ${t.retireBO ? 'checked' : ''}> Formation : retirer du back office
           <span class="tiny faint">(les collaborateurs cochés sont absents « Formation » sur cette plage)</span></label>
         <div id="t-suivi"></div>
@@ -185,7 +185,7 @@ export function ouvrirAbsence({ id = null, preset = {}, onSave } = {}) {
   // Absence calculée depuis une tâche groupée (formation) : elle se modifie par la tâche.
   if (id?.startsWith('tache:')) return ouvrirTache({ id: id.split(':')[1] });
   if (id?.startsWith('bo:')) {
-    return toast('Absence saisie dans l’outil back office : modifiez-la là-bas.', { action: 'Ouvrir', onAction: () => window.open(reglagesBO().page, '_blank', 'noopener') });
+    return toast('Absence saisie dans l’outil back office : modifiez-la là-bas.', { action: 'Ouvrir', onAction: () => { const u = reglagesBO().page; if (/^https:\/\//.test(u ?? '')) window.open(u, '_blank', 'noopener'); } });
   }
   const existante = id ? store.get('absences', id) : null;
   const a = existante ?? { collab: equipeActive()[0]?.id, type: 'conges', du: today(), au: today(), portionDebut: 'journee', portionFin: 'journee', statut: 'validee', note: '', ...preset };

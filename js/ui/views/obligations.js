@@ -37,8 +37,8 @@ export function render() {
     <div class="list">${modeles.map(o => `<div class="item" style="cursor:default;flex-wrap:wrap">
       <label class="check" style="flex:1;min-width:220px"><input type="checkbox" data-change="oblig-actif" data-id="${esc(o.id)}" ${o.actif ? 'checked' : ''}>
         <span><b>${esc(o.titre)}</b><br><span class="tiny muted">${o.parCollab ? 'Par collaborateur' : 'Agence'} · tous les ${esc(periode(o.periodeMois))}${o.premiereMois ? ` · 1re : ${esc(periode(o.premiereMois))} après l’entrée` : ''}</span></span></label>
-      <label class="field" style="width:110px"><span>Tous les (mois)</span><input type="number" min="1" max="120" value="${o.periodeMois}" data-change="oblig-periode" data-id="${esc(o.id)}"></label>
-      <label class="field" style="width:110px"><span>Alerte (jours)</span><input type="number" min="0" max="365" value="${o.alerteJours ?? 15}" data-change="oblig-alerte" data-id="${esc(o.id)}"></label>
+      <label class="field" style="width:110px"><span>Tous les (mois)</span><input type="number" min="1" max="120" value="${esc(o.periodeMois)}" data-change="oblig-periode" data-id="${esc(o.id)}"></label>
+      <label class="field" style="width:110px"><span>Alerte (jours)</span><input type="number" min="0" max="365" value="${esc(o.alerteJours ?? 15)}" data-change="oblig-alerte" data-id="${esc(o.id)}"></label>
       ${o.note ? `<div class="tiny faint" style="flex-basis:100%">${esc(o.note)}</div>` : ''}
     </div>`).join('')}</div>
     <p class="tiny faint" style="margin:10px 0 0">Une obligation est « réalisée » quand une tâche liée (champ « Obligation suivie ») est marquée terminée. Le bouton Planifier propose le premier créneau libre, hors absences.</p>

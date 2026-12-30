@@ -43,9 +43,9 @@ function grille() {
     const a = absencesLe(abs, x).find(z => z.collab === c.id && z.statut !== 'refusee');
     const serv = serviceJour(c.id, x);
     const marqueBO = serv ? `<span class="bo-tag" title="De back office${serv === 'journee' ? '' : serv === 'matin' ? ' le matin' : ' l’après-midi'}">BO</span>` : '';
-    if (!a) return `<td data-act="nouvelle-absence" data-collab="${c.id}" data-date="${x}" style="cursor:copy">${marqueBO}</td>`;
+    if (!a) return `<td data-act="nouvelle-absence" data-collab="${esc(c.id)}" data-date="${x}" style="cursor:copy">${marqueBO}</td>`;
     const t = typeAbsence(a.type);
-    return `<td><span class="cell-abs${a.portion !== 'journee' ? ` half-${a.portion}` : ''}${a.statut === 'demandee' ? ' demande' : ''}" style="--c:${esc(t.couleur)}" data-act="ouvrir-absence" data-id="${esc(a.id)}" title="${esc(`${nomComplet(c)} · ${t.nom}${a.portion !== 'journee' ? ` (${a.portion === 'matin' ? 'matin' : 'après-midi'})` : ''}${a.statut === 'demandee' ? ' · demandée' : ''}${a.source === 'bo' ? ' · saisie dans le back office' : ''}`)}"></span></td>`;
+    return `<td><span class="cell-abs${a.portion !== 'journee' ? ` half-${esc(a.portion)}` : ''}${a.statut === 'demandee' ? ' demande' : ''}" style="--c:${esc(t.couleur)}" data-act="ouvrir-absence" data-id="${esc(a.id)}" title="${esc(`${nomComplet(c)} · ${t.nom}${a.portion !== 'journee' ? ` (${a.portion === 'matin' ? 'matin' : 'après-midi'})` : ''}${a.statut === 'demandee' ? ' · demandée' : ''}${a.source === 'bo' ? ' · saisie dans le back office' : ''}`)}"></span></td>`;
   };
 
   return `<section class="card">
@@ -56,7 +56,7 @@ function grille() {
       <h2>${esc(fmtCourt(debut))} – ${esc(fmtCourt(fin))}${ui.plagePresence === 'semaine' ? ` <span class="pill">S${isoWeek(debut)}</span>` : ''}</h2>
       <span class="spacer"></span>
       <div class="seg" role="group" aria-label="Période">${[['semaine', 'Semaine'], ['15j', '15 jours']].map(([v, n]) => `<button data-act="plage-presence" data-v="${v}" aria-pressed="${(ui.plagePresence ?? '15j') === v}">${n}</button>`).join('')}</div>
-      <span class="small muted">Seuil : ${seuil} présent(s)</span>
+      <span class="small muted">Seuil : ${esc(seuil)} présent(s)</span>
     </div>
     <div class="presence"><table>
       <thead><tr><th></th>${jours.map(x => `<th class="${x === d ? 'today' : ''}" title="${esc(fmtJour(x))}">${'LMMJV'[dow(x)]}<br><span style="color:var(--text)">${Number(x.slice(8))}</span></th>`).join('')}</tr></thead>
@@ -74,11 +74,11 @@ function membres() {
   const objectif = store.reglages().ddaHeures ?? 15;
   return `<div class="grid cols-3">${equipe().map(c => {
     const h = heuresFormation(absences(), c.id, annee);
-    return `<section class="card" data-act="ouvrir-collab" data-id="${c.id}" style="cursor:pointer;${c.actif === false ? 'opacity:.55' : ''}">
+    return `<section class="card" data-act="ouvrir-collab" data-id="${esc(c.id)}" style="cursor:pointer;${c.actif === false ? 'opacity:.55' : ''}">
       <div class="row" style="flex-wrap:nowrap"><span class="avatar" style="--c:${esc(teinteCollab(c.couleur))}">${esc(initiales(c))}</span>
         <div style="min-width:0"><b>${esc(nomComplet(c))}</b><div class="small muted">${esc(c.poste || '—')}${c.actif === false ? ' · inactif' : ''}</div></div></div>
       <div class="small muted" style="margin-top:10px">Entrée : ${c.entree ? esc(fmtJour(c.entree)) : '<span class="pill warn">à renseigner</span>'}</div>
-      ${c.dda ? `<div style="margin-top:8px"><div class="row small"><span>Formation DDA ${annee}</span><span class="spacer"></span><b>${String(h).replace('.', ',')} h</b><span class="muted">/ ${objectif} h</span></div>
+      ${c.dda ? `<div style="margin-top:8px"><div class="row small"><span>Formation DDA ${annee}</span><span class="spacer"></span><b>${esc(String(h).replace('.', ','))} h</b><span class="muted">/ ${esc(objectif)} h</span></div>
         <div class="progress" style="--c:${h >= objectif ? 'var(--ok)' : 'var(--warn)'};margin-top:4px"><i style="width:${Math.min(100, (h / objectif) * 100)}%"></i></div></div>` : ''}
     </section>`;
   }).join('')}</div>`;
@@ -95,7 +95,7 @@ function listeAbsences() {
     return `<div class="item" data-act="ouvrir-absence" data-id="${esc(a.id)}">
       <span class="dot" style="--c:${esc(t.couleur)}"></span>
       <div class="what"><div class="title">${esc(nomCollab(a.collab))} · ${esc(t.nom)}</div>
-        <div class="meta">${a.rec ? `${esc(libelleRepetition(a.rec))} depuis le ${esc(fmtJour(a.du))}${a.au ? `, jusqu’au ${esc(fmtJour(a.au))}` : ''}` : a.sansFin && !a.au ? `depuis le ${esc(fmtJour(a.du))}, sans date de fin` : `${esc(fmtJour(a.du))}${a.au && a.au !== a.du ? ` → ${esc(fmtJour(a.au))}` : ''}`}${a.portionDebut && a.portionDebut !== 'journee' ? ` · ${a.portionDebut === 'matin' ? 'matin' : 'après-midi'}` : ''}${a.heures ? ` · ${a.heures} h` : ''}</div></div>
+        <div class="meta">${a.rec ? `${esc(libelleRepetition(a.rec))} depuis le ${esc(fmtJour(a.du))}${a.au ? `, jusqu’au ${esc(fmtJour(a.au))}` : ''}` : a.sansFin && !a.au ? `depuis le ${esc(fmtJour(a.du))}, sans date de fin` : `${esc(fmtJour(a.du))}${a.au && a.au !== a.du ? ` → ${esc(fmtJour(a.au))}` : ''}`}${a.portionDebut && a.portionDebut !== 'journee' ? ` · ${a.portionDebut === 'matin' ? 'matin' : 'après-midi'}` : ''}${a.heures ? ` · ${esc(a.heures)} h` : ''}</div></div>
       ${a.source === 'bo' ? '<span class="pill">back office</span>' : ''}
       ${a.statut === 'demandee' ? `<button class="btn small" data-act="valider-absence" data-id="${esc(a.id)}">Valider</button>` : ''}
     </div>`;

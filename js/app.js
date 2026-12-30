@@ -1,6 +1,6 @@
 // Point d'entrée : navigation, actions de l'interface, saisie/dictée, synchro automatique.
 
-import { store, ui, sauverUi, choisirVue, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, reglagesPlanif, reglagesBO, boEquipe, moi, categories, stockage, ECRAN_TELEPHONE } from './ui/ctx.js';
+import { store, ui, sauverUi, choisirVue, sync, today, insts, absences, absencesSur, estOuvre, equipe, collab, cat, nomCollab, contexteAnalyse, appliquerAnalyse, conflitsDe, importerAgenda, effacerAgendaImporte, fuseau, arreterCalendrier, reglagesPlanif, reglagesBO, boEquipe, moi, categories, stockage, ECRAN_TELEPHONE } from './ui/ctx.js';
 import { $, esc, toast, ouvrirDialogue, confirmer, telecharger, ICONES } from './ui/dom.js';
 import { ouvrirTache, ouvrirAbsence, ouvrirCollab, ouvrirSaisieMasse } from './ui/forms.js';
 import { basculerFait } from './ui/views/commun.js';
@@ -23,7 +23,7 @@ import { creneauLibre, champsDate } from './core/agenda.js';
 import { proposerCorrespondances } from './core/backoffice.js';
 import { addDays, fmtJour, fmtHeure, toMin } from './core/dates.js';
 import { buildIcs } from './core/ics.js';
-import { emptyData, merge } from './core/store.js';
+import { assainir, emptyData, merge } from './core/store.js';
 import { donneesExemple } from './ui/exemple.js';
 import { afficherCodeJumelage, scannerJumelage, traiterLienJumelage } from './ui/jumelage.js';
 import { finAbsence, typeAbsence } from './core/equipe.js';
@@ -36,7 +36,7 @@ import { deplacerOccurrence } from './core/recurrentes.js';
 import { heureDepuisY, planDeplacement, planEchange } from './core/glisser.js';
 import { bureau, MSG_AUTORISER, initBureau, autoriserBureau, installerBureau, dicterBureau, pastille } from './ui/bureau.js';
 
-const VERSION = '1.23.0';
+const VERSION = '1.23.1';
 globalThis.AM_VERSION = VERSION;
 
 const VUES = {
@@ -333,8 +333,12 @@ document.addEventListener('change', async e => {
     store.put('reglages', { ...r, id: 'general', categories: cats });
   }
   if (k === 'cal-actif') {
-    store.put('reglages', { ...r, id: 'general', calendrier: { ...(r.calendrier ?? {}), actif: el.checked } });
-    if (el.checked) { toast('Publication du calendrier…'); sync.lancer(); }
+    if (el.checked) {
+      store.put('reglages', { ...r, id: 'general', calendrier: { ...(r.calendrier ?? {}), actif: true } });
+      toast('Publication du calendrier…'); sync.lancer();
+    } else if (await confirmer('Arrêter la publication ? Le lien et ses anciennes versions seront supprimés : les calendriers abonnés ne se mettront plus à jour. Republier créera un nouveau lien.', { ok: 'Supprimer le lien', danger: true })) {
+      try { await arreterCalendrier(); toast('Calendrier dépublié, lien supprimé'); } catch (err) { toast(`Lien non supprimé : ${err.message}`, { duree: 7000 }); rendre(); }
+    } else rendre();
   }
   if (k === 'planif-date' || k === 'planif-heure') { vPlanifier.modifier(el.dataset.k, k === 'planif-date' ? 'date' : 'debut', el.value); rendre(); }
   if (k === 'planif-act') {
@@ -381,7 +385,7 @@ document.addEventListener('change', async e => {
   if (k === 'import-json') {
     try {
       const data = JSON.parse(await el.files[0].text());
-      store.replace(merge(store.data, data)); toast('Sauvegarde importée et fusionnée');
+      store.replace(merge(store.data, assainir(data))); toast('Sauvegarde importée et fusionnée');
     } catch { toast('Fichier illisible.'); }
   }
 });

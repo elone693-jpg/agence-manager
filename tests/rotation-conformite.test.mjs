@@ -12,7 +12,7 @@ import { effectifs, planBureaux } from '../js/core/bureaux.js';
 import { equite } from '../js/core/boStats.js';
 import { addDays, mondayOf } from '../js/core/dates.js';
 
-const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
+const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.txt', 'utf8');
 
 function comparer(payload, from, to, { correspondance = {}, collabsAM = [] } = {}) {
   const ancien = executerMoteur(ANCIEN, payload, { today: from, from, to });
