@@ -1,0 +1,7 @@
+# Actions GitHub épinglées par empreinte : Dependabot propose leurs mises à jour une fois par mois.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

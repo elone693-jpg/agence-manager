@@ -9,8 +9,8 @@ const payload = {
   app: 'rotation-back-office', format: 1,
   data: {
     equipe: {
-      c1: { nom: 'Mireille', actif: true, ordre: 1 }, c2: { nom: 'Bastien', actif: true, ordre: 2 },
-      c3: { nom: 'Odile', actif: true, ordre: 3 }, c4: { nom: 'Yanis Morel', actif: false, ordre: 4 },
+      c1: { nom: 'Capucine', actif: true, ordre: 1 }, c2: { nom: 'Anatole', actif: true, ordre: 2 },
+      c3: { nom: 'Ondine', actif: true, ordre: 3 }, c4: { nom: 'Ulysse Testard', actif: false, ordre: 4 },
     },
     absences: {
       a1: { collab: 'c1', du: '2026-12-07', au: '2026-12-09', type: 'conge', portion: 'journee' },
@@ -39,31 +39,31 @@ test('récurrences : une semaine sur deux, et mensuelle (dernier vendredi)', () 
 
 test('conversion au format AgenceManager : plages regroupées, demi-journées jour par jour, non reliés ignorés', () => {
   const j = joursAbsenceBO(payload, '2026-12-01', '2026-12-31');
-  const a = absencesPourAM(j, { c1: 'am-mireille', c2: 'am-bastien' });
-  const mir = a.filter(x => x.collab === 'am-mireille');
-  assert.deepEqual(mir.map(x => [x.du, x.au, x.portionDebut]), [['2026-12-07', '2026-12-09', 'journee']]);
-  assert.equal(mir[0].type, 'conges');
-  assert.equal(mir[0].source, 'bo');
-  assert.equal(a.filter(x => x.collab === 'am-bastien').length, 5);
+  const a = absencesPourAM(j, { c1: 'am-capucine', c2: 'am-anatole' });
+  const cap = a.filter(x => x.collab === 'am-capucine');
+  assert.deepEqual(cap.map(x => [x.du, x.au, x.portionDebut]), [['2026-12-07', '2026-12-09', 'journee']]);
+  assert.equal(cap[0].type, 'conges');
+  assert.equal(cap[0].source, 'bo');
+  assert.equal(a.filter(x => x.collab === 'am-anatole').length, 5);
   assert.ok(!a.some(x => x.collab === undefined), 'collaborateur non relié ignoré');
 });
 
 test('correspondance des noms : prénom seul, nom complet, orthographe voisine à confirmer', () => {
   const am = [
-    { id: 'A', prenom: 'Mireille', nom: 'DUPRE' }, { id: 'B', prenom: 'Bastien', nom: 'LORA' },
-    { id: 'C', prenom: 'Odille', nom: 'MARCHAL' }, { id: 'D', prenom: 'Yanis', nom: 'MOREL' }, { id: 'E', prenom: 'Fred', nom: 'X' },
+    { id: 'A', prenom: 'Capucine', nom: 'EXEMPLE' }, { id: 'B', prenom: 'Anatole', nom: 'FICTIF' },
+    { id: 'C', prenom: 'Ondinne', nom: 'MODELE' }, { id: 'D', prenom: 'Ulysse', nom: 'TESTARD' }, { id: 'E', prenom: 'Camille', nom: 'X' },
   ];
   const r = Object.fromEntries(proposerCorrespondances(payload.data.equipe, am).map(x => [x.boId, [x.amId, x.certitude]]));
   assert.deepEqual(r.c1, ['A', 'sure']);
   assert.deepEqual(r.c2, ['B', 'sure']);
   assert.deepEqual(r.c3, ['C', 'probable']);
   assert.deepEqual(r.c4, ['D', 'sure']);
-  assert.ok(similarite('mireille', 'mirielle') > 0.9);
-  assert.ok(similarite('josiane', 'florian') < 0.88);
+  assert.ok(similarite('capucine', 'capucnie') > 0.9);
+  assert.ok(similarite('isidore', 'leonard') < 0.88);
 });
 
 test('moteur réel du back office : une personne par jour, jamais une absente, jours fériés vides', () => {
-  const html = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
+  const html = readFileSync('tests/fixtures/rotation-back-office.txt', 'utf8');
   const jours = executerMoteur(html, payload, { today: '2026-12-06', from: '2026-12-07', to: '2026-12-31' });
   const services = servicesBO(jours);
   const ouvres = Object.keys(services);
@@ -72,7 +72,7 @@ test('moteur réel du back office : une personne par jour, jamais une absente, j
     const ids = [...new Set([...services[d].matin, ...services[d].apresmidi])];
     assert.ok(ids.length >= 1, `quelqu'un est de back office le ${d}`);
     assert.ok(!ids.includes('c4'), 'personne inactive jamais de service');
-    if (d >= '2026-12-07' && d <= '2026-12-09') assert.ok(!ids.includes('c1'), `Mireille absente le ${d}`);
+    if (d >= '2026-12-07' && d <= '2026-12-09') assert.ok(!ids.includes('c1'), `Capucine absente le ${d}`);
   }
   assert.equal(jours['2026-12-25'].ferie, 'Noël');
   assert.equal(services['2026-12-25'], undefined);

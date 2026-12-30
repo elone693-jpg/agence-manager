@@ -73,7 +73,7 @@ export function serviceDe(services, correspondance, amId, date) {
 const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s-]/g, ' ').trim();
 const mots = s => norm(s).split(/[\s-]+/).filter(Boolean);
 
-// Similarité de Jaro-Winkler (0 à 1), pour les petites différences d'orthographe (Mireille / Mirielle).
+// Similarité de Jaro-Winkler (0 à 1), pour les petites différences d'orthographe (Capucine / Capucnie).
 export function similarite(a, b) {
   if (a === b) return 1;
   const md = Math.max(0, Math.floor(Math.max(a.length, b.length) / 2) - 1);

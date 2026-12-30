@@ -75,7 +75,7 @@ async function deplacerParBouton(page, selecteur) {
     const { scenario } = await import(require('node:url').pathToFileURL(path.join(__dirname, '..', 'tests', 'fixtures', 'scenarioBO.mjs')).href);
     const graine = {
       bo: JSON.stringify({ payload: scenario(1), sha: 'e2e', lu: '2026-12-15T09:00:00.000Z', jours: null, calculeLe: '' }),
-      donnees: JSON.stringify({ equipe: { x: { prenom: 'Léa', nom: 'Martin', actif: true, _t: 1 }, y: { prenom: 'Bastien', nom: 'Roux', actif: true, _t: 1 } } }),
+      donnees: JSON.stringify({ equipe: { x: { prenom: 'Léa', nom: 'Martin', actif: true, _t: 1 }, y: { prenom: 'Anatole', nom: 'Roux', actif: true, _t: 1 } } }),
     };
     const ctxRep = await navigateur.newContext({ viewport: { width: 1400, height: 900 } }), rep = await ctxRep.newPage();
     await ctxRep.addInitScript(g => {
@@ -126,6 +126,21 @@ async function deplacerParBouton(page, selecteur) {
       verifier(!rep.erreurs.length, rep.erreurs.join(' | '));
     });
     await ctxRep.close();
+
+    await etape('Lien de jumelage inconnu : « Annuler » n’envoie rien et garde la connexion', async () => {
+      const ctx = await navigateur.newContext(), page = await ctx.newPage(), appels = [];
+      await ctx.route(/^https:\/\/api\.github\.com/, r => { appels.push(r.request().url()); return r.abort(); });
+      await page.goto(`${URL}#/aujourdhui`); await page.waitForSelector('[data-act="charger-exemple"]');
+      await page.click('[data-act="charger-exemple"]'); await page.waitForTimeout(400);
+      const code = Buffer.from(JSON.stringify({ v: 1, o: 'inconnu', r: 'depot', t: 'jeton' })).toString('base64url');
+      await page.goto(`${URL}?lien#/jumeler?c=${code}`); await page.waitForSelector('#dlg[open] [data-choix]');
+      verifier((await page.locator('#dlg').innerText()).includes('inconnu/depot'), 'dépôt visé non affiché');
+      await page.click('#dlg [data-close]'); await page.waitForTimeout(500);
+      verifier(!appels.length, `appels envoyés : ${appels}`);
+      verifier(await page.evaluate(() => localStorage.getItem('am:sync')) === null, 'appareil connecté malgré « Annuler »');
+      verifier(await page.evaluate(() => new Promise(r => { const d = document.createElement('div'); d.innerHTML = '<img src="x" onerror="window.piege=1">'; document.body.append(d); setTimeout(() => r(!window.piege), 300); })), 'la politique de sécurité laisse passer un script en ligne');
+      await ctx.close();
+    });
 
     const mac = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
     for (const e of ECRANS) {

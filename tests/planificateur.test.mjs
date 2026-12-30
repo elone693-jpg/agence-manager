@@ -7,7 +7,7 @@ configurerFeries({ territoire: 'guadeloupe' });
 // Décembre 2026 : jours ouvrés à partir du mardi 1er ; Noël le 25.
 const base = (extra = {}) => ({
   mois: '2026-12', estOuvre: isOuvre, depuis: '2026-12-01',
-  collabs: [{ id: 'mireille', prenom: 'Mireille' }, { id: 'bastien', prenom: 'Bastien' }],
+  collabs: [{ id: 'capucine', prenom: 'Capucine' }, { id: 'anatole', prenom: 'Anatole' }],
   absence: () => null, service: () => null, occupe: () => [], moments: () => 0, existant: () => null,
   ...extra,
 });
@@ -25,16 +25,16 @@ test('sans contrainte : tout en début de mois, double écoute et entretien des 
   const r = proposerMois(base());
   assert.equal(r.length, 4);
   for (const p of r) { assert.equal(p.statut, 'propose'); assert.ok(p.dansFenetre); assert.ok(p.date <= '2026-12-14'); }
-  assert.notEqual(de(r, 'mireille').date, em(r, 'mireille').date);
-  assert.equal(de(r, 'mireille').fin, toHHMMplus(de(r, 'mireille').debut, 60));
-  assert.equal(em(r, 'bastien').fin, toHHMMplus(em(r, 'bastien').debut, 45));
+  assert.notEqual(de(r, 'capucine').date, em(r, 'capucine').date);
+  assert.equal(de(r, 'capucine').fin, toHHMMplus(de(r, 'capucine').debut, 60));
+  assert.equal(em(r, 'anatole').fin, toHHMMplus(em(r, 'anatole').debut, 45));
 });
 const toHHMMplus = (h, m) => { const t = toMin(h) + m; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 
 test('absence en début de mois : une autre date est proposée, avec la raison', () => {
-  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-01' && d <= '2026-12-04' ? 'journee' : null);
+  const absence = (c, d) => (c === 'capucine' && d >= '2026-12-01' && d <= '2026-12-04' ? 'journee' : null);
   const r = proposerMois(base({ absence }));
-  const p = de(r, 'mireille');
+  const p = de(r, 'capucine');
   assert.equal(p.statut, 'propose');
   assert.ok(p.date >= '2026-12-07', p.date);
   assert.ok(p.dansFenetre);
@@ -42,26 +42,26 @@ test('absence en début de mois : une autre date est proposée, avec la raison',
 });
 
 test('demi-journée d’absence : le créneau passe l’après-midi', () => {
-  const absence = (c, d) => (c === 'bastien' ? 'matin' : null);
-  const r = proposerMois(base({ absence, collabs: [{ id: 'bastien', prenom: 'Bastien' }] }));
-  assert.ok(toMin(de(r, 'bastien').debut) >= 13 * 60, de(r, 'bastien').debut);
+  const absence = (c, d) => (c === 'anatole' ? 'matin' : null);
+  const r = proposerMois(base({ absence, collabs: [{ id: 'anatole', prenom: 'Anatole' }] }));
+  assert.ok(toMin(de(r, 'anatole').debut) >= 13 * 60, de(r, 'anatole').debut);
 });
 
 test('jours de back office évités tant qu’il reste un autre jour', () => {
-  const service = (c, d) => (c === 'mireille' && ['2026-12-01', '2026-12-02'].includes(d) ? 'journee' : null);
-  const r = proposerMois(base({ service, collabs: [{ id: 'mireille', prenom: 'Mireille' }] }));
-  assert.ok(!['2026-12-01', '2026-12-02'].includes(de(r, 'mireille').date));
-  assert.match(de(r, 'mireille').notes.join(), /back office évités/);
+  const service = (c, d) => (c === 'capucine' && ['2026-12-01', '2026-12-02'].includes(d) ? 'journee' : null);
+  const r = proposerMois(base({ service, collabs: [{ id: 'capucine', prenom: 'Capucine' }] }));
+  assert.ok(!['2026-12-01', '2026-12-02'].includes(de(r, 'capucine').date));
+  assert.match(de(r, 'capucine').notes.join(), /back office évités/);
   // Sans la préférence, le 1er décembre convient.
-  const r2 = proposerMois(base({ service, eviterBO: false, collabs: [{ id: 'mireille', prenom: 'Mireille' }] }));
-  assert.equal(de(r2, 'mireille').date, '2026-12-01');
+  const r2 = proposerMois(base({ service, eviterBO: false, collabs: [{ id: 'capucine', prenom: 'Capucine' }] }));
+  assert.equal(de(r2, 'capucine').date, '2026-12-01');
 });
 
 test('back office tous les jours de la fenêtre : en dernier recours, signalé', () => {
   const service = (c, d) => (d <= '2026-12-31' ? 'journee' : null);
-  const r = proposerMois(base({ service, collabs: [{ id: 'mireille', prenom: 'Mireille' }], activites: ['de'] }));
-  assert.equal(de(r, 'mireille').statut, 'propose');
-  assert.match(de(r, 'mireille').notes.join(), /Jour de back office/);
+  const r = proposerMois(base({ service, collabs: [{ id: 'capucine', prenom: 'Capucine' }], activites: ['de'] }));
+  assert.equal(de(r, 'capucine').statut, 'propose');
+  assert.match(de(r, 'capucine').notes.join(), /Jour de back office/);
 });
 
 test('agenda du manager et limite de moments par jour respectés', () => {
@@ -74,14 +74,14 @@ test('agenda du manager et limite de moments par jour respectés', () => {
 });
 
 test('moment déjà planifié ce mois-ci : non reproposé', () => {
-  const existant = (c, a) => (c === 'bastien' && a === 'de' ? { id: 't1', date: '2026-12-03', debut: '10:00', fin: '11:00' } : null);
+  const existant = (c, a) => (c === 'anatole' && a === 'de' ? { id: 't1', date: '2026-12-03', debut: '10:00', fin: '11:00' } : null);
   const r = proposerMois(base({ existant }));
-  assert.equal(de(r, 'bastien').statut, 'deja');
-  assert.notEqual(em(r, 'bastien').date, '2026-12-03', 'entretien un autre jour que la double écoute');
+  assert.equal(de(r, 'anatole').statut, 'deja');
+  assert.notEqual(em(r, 'anatole').date, '2026-12-03', 'entretien un autre jour que la double écoute');
 });
 
 test('aucun jour possible : impossible, sans proposition', () => {
-  const r = proposerMois(base({ absence: () => 'journee', collabs: [{ id: 'mireille', prenom: 'Mireille' }] }));
+  const r = proposerMois(base({ absence: () => 'journee', collabs: [{ id: 'capucine', prenom: 'Capucine' }] }));
   assert.ok(r.every(p => p.statut === 'impossible'));
 });
 
@@ -92,21 +92,21 @@ test('rien avant la date « depuis »', () => {
 
 test('replanification : une absence arrive sur un moment prévu → autre date proposée', () => {
   const taches = [
-    { id: 't1', collab: 'mireille', activite: 'de', date: '2026-12-08', debut: '09:00', fin: '10:00' },
-    { id: 't2', collab: 'bastien', activite: 'em', date: '2026-12-08', debut: '14:00', fin: '14:45' },
+    { id: 't1', collab: 'capucine', activite: 'de', date: '2026-12-08', debut: '09:00', fin: '10:00' },
+    { id: 't2', collab: 'anatole', activite: 'em', date: '2026-12-08', debut: '14:00', fin: '14:45' },
   ];
-  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-07' && d <= '2026-12-11' ? 'journee' : c === 'bastien' && d === '2026-12-08' ? 'matin' : null);
+  const absence = (c, d) => (c === 'capucine' && d >= '2026-12-07' && d <= '2026-12-11' ? 'journee' : c === 'anatole' && d === '2026-12-08' ? 'matin' : null);
   const occupe = d => (d === '2026-12-08' ? [[toMin('09:00'), toMin('10:00')], [toMin('14:00'), toMin('14:45')]] : []);
   const r = aReplanifier(taches, base({ absence, occupe, depuis: '2026-12-07' }));
-  assert.equal(r.length, 1, 'Bastien absent le matin seulement : son entretien de 14 h tient');
+  assert.equal(r.length, 1, 'Anatole absent le matin seulement : son entretien de 14 h tient');
   assert.equal(r[0].tache.id, 't1');
   assert.equal(r[0].raison, 'absent(e) toute la journée');
   assert.ok(r[0].proposition.date >= '2026-12-14', r[0].proposition.date);
 });
 
 test('replanification : l’autre moment de la même personne garde son jour', () => {
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'de', date: '2026-12-08', debut: '09:00', fin: '10:00' }];
-  const absence = (c, d) => (c === 'mireille' && d === '2026-12-08' ? 'journee' : null);
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'de', date: '2026-12-08', debut: '09:00', fin: '10:00' }];
+  const absence = (c, d) => (c === 'capucine' && d === '2026-12-08' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absence, depuis: '2026-12-07', joursPris: () => ['2026-12-07', '2026-12-08', '2026-12-09'] }));
   assert.equal(r[0].proposition.date, '2026-12-10');
 });
@@ -118,11 +118,11 @@ test('congés du directeur : aucun moment pendant ses absences, demi-journée re
     assert.ok(p.date >= '2026-12-09', p.date);
     if (p.date === '2026-12-09') assert.ok(toMin(p.debut) >= 13 * 60, p.debut);
   }
-  assert.match(de(r, 'mireille').notes.join(), /Vous êtes absent\(e\) 1 déc\. → 8 déc\./);
+  assert.match(de(r, 'capucine').notes.join(), /Vous êtes absent\(e\) 1 déc\. → 8 déc\./);
 });
 
 test('replanification : des congés du directeur posés sur un moment prévu', () => {
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-10', debut: '09:00', fin: '09:45' }];
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'em', date: '2026-12-10', debut: '09:00', fin: '09:45' }];
   const r = aReplanifier(taches, base({ absenceManager: d => (d === '2026-12-10' ? 'journee' : null), depuis: '2026-12-07' }));
   assert.equal(r.length, 1);
   assert.equal(r[0].parManager, true);
@@ -132,26 +132,26 @@ test('replanification : des congés du directeur posés sur un moment prévu', (
 
 test('entretien mensuel fixé à 14 h 30 : un seul par jour à cette heure', () => {
   const r = proposerMois(base({ heures: { em: '14:30' } }));
-  assert.equal(em(r, 'mireille').debut, '14:30');
-  assert.equal(em(r, 'mireille').fin, '15:15');
-  assert.equal(em(r, 'bastien').debut, '14:30');
-  assert.notEqual(em(r, 'mireille').date, em(r, 'bastien').date);
+  assert.equal(em(r, 'capucine').debut, '14:30');
+  assert.equal(em(r, 'capucine').fin, '15:15');
+  assert.equal(em(r, 'anatole').debut, '14:30');
+  assert.notEqual(em(r, 'capucine').date, em(r, 'anatole').date);
   // La double écoute n'est pas concernée et ne gêne pas le créneau de 14 h 30.
-  assert.equal(de(r, 'bastien').debut, '08:30');
+  assert.equal(de(r, 'anatole').debut, '08:30');
 });
 
 test('entretien à 14 h 30 : un jour où 14 h 30 est pris ou l’après-midi absent est sauté', () => {
   const occupe = d => (d === '2026-12-01' ? [[toMin('14:00'), toMin('15:00')]] : []);
   const absence = (c, d) => (d === '2026-12-02' ? 'apresmidi' : null);
-  const r = proposerMois(base({ heures: { em: '14:30' }, occupe, absence, activites: ['em'], collabs: [{ id: 'mireille', prenom: 'Mireille' }] }));
-  assert.equal(em(r, 'mireille').date, '2026-12-03');
-  assert.equal(em(r, 'mireille').debut, '14:30');
+  const r = proposerMois(base({ heures: { em: '14:30' }, occupe, absence, activites: ['em'], collabs: [{ id: 'capucine', prenom: 'Capucine' }] }));
+  assert.equal(em(r, 'capucine').date, '2026-12-03');
+  assert.equal(em(r, 'capucine').debut, '14:30');
 });
 
 test('replanification au plus près : la date libre la plus proche, avant comme après', () => {
   // Prévu le jeudi 17, absente le 17 seulement : le 16 et le 18 sont à 1 jour, le plus tôt l'emporte.
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-17', debut: '14:30', fin: '15:15' }];
-  const absence = (c, d) => (c === 'mireille' && d === '2026-12-17' ? 'journee' : null);
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'em', date: '2026-12-17', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'capucine' && d === '2026-12-17' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absence, depuis: '2026-12-09', heures: { em: '14:30' } }));
   assert.equal(r[0].proposition.date, '2026-12-16');
   assert.equal(r[0].proposition.debut, '14:30');
@@ -159,7 +159,7 @@ test('replanification au plus près : la date libre la plus proche, avant comme 
 });
 
 test('replanification au plus près : congés du directeur sur plusieurs jours, hors début de mois', () => {
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'de', date: '2026-12-22', debut: '10:00', fin: '11:00' }];
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'de', date: '2026-12-22', debut: '10:00', fin: '11:00' }];
   const absenceManager = d => (d >= '2026-12-21' && d <= '2026-12-23' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absenceManager, depuis: '2026-12-09' }));
   assert.equal(r[0].proposition.date, '2026-12-24', 'jeudi 24 (2 jours après) plus proche que vendredi 18 (4 jours avant)');
@@ -168,8 +168,8 @@ test('replanification au plus près : congés du directeur sur plusieurs jours, 
 
 test('replanification : rien de libre dans le mois → premiers jours du mois suivant', () => {
   // Entretien du 28 déc., collaboratrice absente du 28 au 31 : report début janvier (le 1er est férié).
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
-  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-28' && d <= '2026-12-31' ? 'journee' : null);
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'capucine' && d >= '2026-12-28' && d <= '2026-12-31' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absence, depuis: '2026-12-28', heures: { em: '14:30' } }));
   const p = r[0].proposition;
   assert.equal(p.date, '2027-01-04');
@@ -179,23 +179,23 @@ test('replanification : rien de libre dans le mois → premiers jours du mois su
 });
 
 test('replanification vers le mois suivant : évite le jour du moment de janvier de la même personne', () => {
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-31', debut: '14:30', fin: '15:15' }];
-  const absence = (c, d) => (c === 'mireille' && d === '2026-12-31' ? 'journee' : null);
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'em', date: '2026-12-31', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'capucine' && d === '2026-12-31' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absence, depuis: '2026-12-31', heures: { em: '14:30' }, joursPris: () => ['2027-01-04'] }));
   assert.equal(r[0].proposition.date, '2027-01-05');
 });
 
 test('replanification : un moment déjà rattaché garde son mois d’origine', () => {
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2027-01-04', debut: '14:30', fin: '15:15', moisRattache: '2026-12' }];
-  const absence = (c, d) => (c === 'mireille' && d === '2027-01-04' ? 'journee' : null);
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'em', date: '2027-01-04', debut: '14:30', fin: '15:15', moisRattache: '2026-12' }];
+  const absence = (c, d) => (c === 'capucine' && d === '2027-01-04' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absence, depuis: '2027-01-01', heures: { em: '14:30' } }));
   assert.equal(r[0].proposition.date, '2027-01-05');
   assert.equal(r[0].proposition.moisRattache, '2026-12');
 });
 
 test('long arrêt sans date libre dans le mois : abandon proposé, pas de report', () => {
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
-  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-10' && d <= '2027-01-20' ? 'journee' : null);
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'capucine' && d >= '2026-12-10' && d <= '2027-01-20' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absence, depuis: '2026-12-10', heures: { em: '14:30' }, seuilLongArret: 15, dureeAbsence: () => 42 }));
   assert.equal(r[0].proposition, null);
   assert.equal(r[0].abandon, true);
@@ -203,23 +203,23 @@ test('long arrêt sans date libre dans le mois : abandon proposé, pas de report
 });
 
 test('absence plus courte que le seuil : report au mois suivant comme avant', () => {
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
-  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-28' && d <= '2026-12-31' ? 'journee' : null);
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'capucine' && d >= '2026-12-28' && d <= '2026-12-31' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absence, depuis: '2026-12-28', heures: { em: '14:30' }, seuilLongArret: 15, dureeAbsence: () => 4 }));
   assert.equal(r[0].abandon, false);
   assert.equal(r[0].proposition.date, '2027-01-04');
 });
 
 test('long arrêt mais une date reste libre dans le mois : on la propose', () => {
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-15', debut: '14:30', fin: '15:15' }];
-  const absence = (c, d) => (c === 'mireille' && d >= '2026-12-14' && d <= '2027-01-15' ? 'journee' : null);
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'em', date: '2026-12-15', debut: '14:30', fin: '15:15' }];
+  const absence = (c, d) => (c === 'capucine' && d >= '2026-12-14' && d <= '2027-01-15' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absence, depuis: '2026-12-09', heures: { em: '14:30' }, seuilLongArret: 15, dureeAbsence: () => 33 }));
   assert.equal(r[0].abandon, false);
   assert.equal(r[0].proposition.date, '2026-12-11');
 });
 
 test('longs congés du directeur : jamais d’abandon, report', () => {
-  const taches = [{ id: 't1', collab: 'mireille', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
+  const taches = [{ id: 't1', collab: 'capucine', activite: 'em', date: '2026-12-28', debut: '14:30', fin: '15:15' }];
   const absenceManager = d => (d >= '2026-12-10' && d <= '2026-12-31' ? 'journee' : null);
   const r = aReplanifier(taches, base({ absenceManager, depuis: '2026-12-10', heures: { em: '14:30' }, seuilLongArret: 15, dureeAbsence: () => 0 }));
   assert.equal(r[0].abandon, false);
@@ -239,35 +239,35 @@ test('consigne interdire : pas de double écoute le vendredi, rien la semaine du
   }
 });
 
-test('consigne préférer : Mireille plutôt jeudi ou vendredi, dans le début de mois', () => {
-  const regles = [{ type: 'preferer', collab: 'mireille', joursSemaine: [3, 4] }];
+test('consigne préférer : Capucine plutôt jeudi ou vendredi, dans le début de mois', () => {
+  const regles = [{ type: 'preferer', collab: 'capucine', joursSemaine: [3, 4] }];
   const r = proposerMois(base({ regles }));
-  assert.equal(de(r, 'mireille').date, '2026-12-03');
-  assert.equal(em(r, 'mireille').date, '2026-12-04');
-  assert.equal(de(r, 'bastien').date, '2026-12-01', 'Bastien non concerné');
+  assert.equal(de(r, 'capucine').date, '2026-12-03');
+  assert.equal(em(r, 'capucine').date, '2026-12-04');
+  assert.equal(de(r, 'anatole').date, '2026-12-01', 'Anatole non concerné');
 });
 
 test('consigne horaire : doubles écoutes l’après-midi seulement', () => {
   const r = proposerMois(base({ regles: [{ type: 'horaire', activite: 'de', apres: '13:30' }] }));
-  assert.ok(toMin(de(r, 'mireille').debut) >= toMin('13:30'));
-  assert.ok(toMin(de(r, 'bastien').debut) >= toMin('13:30'));
+  assert.ok(toMin(de(r, 'capucine').debut) >= toMin('13:30'));
+  assert.ok(toMin(de(r, 'anatole').debut) >= toMin('13:30'));
 });
 
 test('consigne exclure : collaborateur retiré du mois', () => {
-  const r = proposerMois(base({ regles: [{ type: 'exclure', collab: 'bastien' }] }));
-  assert.ok(r.every(p => p.collab !== 'bastien'));
+  const r = proposerMois(base({ regles: [{ type: 'exclure', collab: 'anatole' }] }));
+  assert.ok(r.every(p => p.collab !== 'anatole'));
   assert.equal(r.length, 2);
 });
 
 test('consigne interdire sur tout le mois : impossible, pas contournée', () => {
-  const r = proposerMois(base({ regles: [{ type: 'interdire', collab: 'mireille', du: '2026-12-01', au: '2026-12-31' }] }));
-  assert.ok(r.filter(p => p.collab === 'mireille').every(p => p.statut === 'impossible'));
+  const r = proposerMois(base({ regles: [{ type: 'interdire', collab: 'capucine', du: '2026-12-01', au: '2026-12-31' }] }));
+  assert.ok(r.filter(p => p.collab === 'capucine').every(p => p.statut === 'impossible'));
 });
 
 test('consigne du mois : ne s’applique pas à un autre mois', () => {
-  const regles = [{ type: 'interdire', collab: 'mireille', du: '2026-12-01', au: '2026-12-31' }, { type: 'exclure', collab: 'bastien', mois: '2026-11' }];
+  const regles = [{ type: 'interdire', collab: 'capucine', du: '2026-12-01', au: '2026-12-31' }, { type: 'exclure', collab: 'anatole', mois: '2026-11' }];
   const r = proposerMois(base({ regles }));
-  assert.ok(r.some(p => p.collab === 'bastien'), 'l’exclusion de novembre ne vaut pas en décembre');
-  const r2 = proposerMois(base({ regles: [{ type: 'exclure', collab: 'bastien', mois: '2026-12' }] }));
-  assert.ok(!r2.some(p => p.collab === 'bastien'));
+  assert.ok(r.some(p => p.collab === 'anatole'), 'l’exclusion de novembre ne vaut pas en décembre');
+  const r2 = proposerMois(base({ regles: [{ type: 'exclure', collab: 'anatole', mois: '2026-12' }] }));
+  assert.ok(!r2.some(p => p.collab === 'anatole'));
 });

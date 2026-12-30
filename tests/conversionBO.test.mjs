@@ -8,16 +8,16 @@ const payload = data => ({ app: 'rotation-back-office', data: { equipe: {}, tach
 const membre = (nom, ordre, extra = {}) => ({ nom, actif: true, debut: '', fin: '', ordre, couleur: ordre, ...extra });
 
 test('équipe : correspondance utilisée, membre inconnu créé', () => {
-  const r = convertirBO(payload({ equipe: { b1: membre('Léa', 1), b2: membre('Bastien', 2) } }), {
+  const r = convertirBO(payload({ equipe: { b1: membre('Léa', 1), b2: membre('Anatole', 2) } }), {
     correspondance: { b1: 'am-lea' }, collabsAM: [{ id: 'am-lea', prenom: 'Léa', nom: 'Martin', actif: true, couleur: '#123456' }],
   });
   const lea = r.collabs.find(c => c.id === 'am-lea');
   assert.equal(lea.nom, 'Martin', 'la fiche AgenceManager est gardée');
   assert.equal(lea.bo.ordre, 1);
   assert.equal(lea.bo.rotation, true);
-  const bastien = r.collabs.find(c => c.id === 'bo-b2');
-  assert.equal(bastien.prenom, 'Bastien');
-  assert.equal(bastien.origine, 'bo-migration');
+  const anatole = r.collabs.find(c => c.id === 'bo-b2');
+  assert.equal(anatole.prenom, 'Anatole');
+  assert.equal(anatole.origine, 'bo-migration');
   assert.deepEqual(r.rapport.sansCorrespondance, ['b2']);
   assert.deepEqual(r.rapport.crees, ['bo-b2']);
 });
@@ -56,7 +56,7 @@ test('absences : type, portion, répétition, sans fin', () => {
 
 test('identifiants traduits : échange, ordre de passage, doublure', () => {
   const r = convertirBO(payload({
-    equipe: { b1: membre('Léa', 1), b2: membre('Bastien', 2, { doublure: { tuteur: 'b1', jusqu: '2026-10-09' } }) },
+    equipe: { b1: membre('Léa', 1), b2: membre('Anatole', 2, { doublure: { tuteur: 'b1', jusqu: '2026-10-09' } }) },
     affectations: { '2026-10-05': { cells: { '2026-10-05': { ids: ['b2'], mode: 'echange' }, '2026-10-06': ['b1'] } } },
     ordres: { '2026-10-07': { depuis: '2026-10-07', ordre: ['b2', 'b1'] } },
   }), { correspondance: { b1: 'am-lea' }, collabsAM: [{ id: 'am-lea', prenom: 'Léa', nom: 'M', actif: true }] });
