@@ -24,7 +24,7 @@ export function render() {
     <div class="fields">
       <label class="field f-3"><span>Votre prénom</span><input type="text" value="${esc(r.prenom ?? '')}" data-change="reglage" data-k="prenom" placeholder="Fred"></label>
       <label class="field f-6"><span>Votre fiche dans l’équipe (vos congés bloquent doubles écoutes et entretiens)</span><select data-change="reglage" data-k="moi">
-        <option value="">Aucune</option>${equipe().map(c => `<option value="${c.id}"${c.id === moi() ? ' selected' : ''}>${esc(`${c.prenom} ${c.nom ?? ''}`.trim())}${c.poste ? ` · ${esc(c.poste)}` : ''}</option>`).join('')}</select></label>
+        <option value="">Aucune</option>${equipe().map(c => `<option value="${esc(c.id)}"${c.id === moi() ? ' selected' : ''}>${esc(`${c.prenom} ${c.nom ?? ''}`.trim())}${c.poste ? ` · ${esc(c.poste)}` : ''}</option>`).join('')}</select></label>
       <label class="field f-3"><span>Thème (cet appareil)</span><select data-change="theme">${['auto', 'clair', 'sombre'].map(t => `<option value="${t}"${t === theme ? ' selected' : ''}>${t === 'auto' ? 'Automatique' : t === 'clair' ? 'Clair' : 'Sombre'}</option>`).join('')}</select></label>
     </div>
   </section>
@@ -34,8 +34,8 @@ export function render() {
     <div class="fields">
       <label class="field f-2"><span>Ouverture</span><input type="time" value="${esc(r.heureDebut)}" data-change="reglage" data-k="heureDebut"></label>
       <label class="field f-2"><span>Fermeture</span><input type="time" value="${esc(r.heureFin)}" data-change="reglage" data-k="heureFin"></label>
-      <label class="field f-2"><span>Présents min.</span><input type="number" min="0" value="${r.seuilPresents}" data-change="reglage" data-k="seuilPresents" data-num></label>
-      <label class="field f-3"><span>Formation DDA (h/an)</span><input type="number" min="0" value="${r.ddaHeures}" data-change="reglage" data-k="ddaHeures" data-num></label>
+      <label class="field f-2"><span>Présents min.</span><input type="number" min="0" value="${esc(r.seuilPresents)}" data-change="reglage" data-k="seuilPresents" data-num></label>
+      <label class="field f-3"><span>Formation DDA (h/an)</span><input type="number" min="0" value="${esc(r.ddaHeures)}" data-change="reglage" data-k="ddaHeures" data-num></label>
       <label class="field f-6"><span>Territoire (jours fériés et fuseau horaire)</span><select data-change="territoire">
         <option value=""${r.territoire ? '' : ' selected'}>Automatique : ${esc(TERRITOIRES[territoireDuFuseau()].nom)} (d’après cet appareil)</option>
         ${Object.entries(TERRITOIRES).map(([k, t]) => `<option value="${k}"${r.territoire === k ? ' selected' : ''}>${esc(t.nom)}</option>`).join('')}</select></label>
@@ -75,10 +75,11 @@ export function render() {
       <li>Action <b>Obtenir le contenu de l’URL</b> :
         <pre class="code">URL : ${esc(urlIssues)}
 Méthode : POST
-En-têtes : Authorization = Bearer &lt;votre clé&gt;
+En-têtes : Authorization = Bearer &lt;clé réservée au Raccourci&gt;
            Accept = application/vnd.github+json
 Corps (JSON) : title = Dictée
                body = [Texte dicté]</pre></li>
+      <li>Pour ce Raccourci, créez une <b>seconde clé</b> limitée à ce dépôt, avec le seul droit <b>Issues</b> en <i>Read and write</i> : lisible dans le Raccourci, elle ne donne alors accès ni au planning ni aux absences.</li>
       <li>Action <b>Afficher le résultat</b> avec le texte « Noté ✓ ».</li>
       <li>Nommez le raccourci « <b>Agenda</b> », puis dans ses détails activez <b>Afficher sur l’Apple Watch</b>.</li>
       <li>Sur la montre : complication <i>Raccourcis</i> sur le cadran (le plus fiable), bouton Action (Ultra) ou « Dis Siri, Agenda ».</li>
@@ -96,8 +97,8 @@ Corps (JSON) : title = Dictée
     <div class="list">${categories().map((c, k) => `<div class="item" style="cursor:default;flex-wrap:wrap;align-items:flex-end">
       <input type="color" value="${esc(c.couleur)}" data-change="cat" data-i="${k}" data-k="couleur" aria-label="Couleur" style="width:44px;padding:2px">
       <label class="field" style="flex:2;min-width:160px"><span>Nom</span><input type="text" value="${esc(c.nom)}" data-change="cat" data-i="${k}" data-k="nom"></label>
-      <label class="field" style="width:96px"><span>Durée (min)</span><input type="number" min="5" step="5" value="${c.duree}" data-change="cat" data-i="${k}" data-k="duree" data-num></label>
-      <label class="field" style="width:96px"><span>Objectif/mois</span><input type="number" min="0" value="${c.objectifMois ?? 0}" data-change="cat" data-i="${k}" data-k="objectifMois" data-num></label>
+      <label class="field" style="width:96px"><span>Durée (min)</span><input type="number" min="5" step="5" value="${esc(c.duree)}" data-change="cat" data-i="${k}" data-k="duree" data-num></label>
+      <label class="field" style="width:96px"><span>Objectif/mois</span><input type="number" min="0" value="${esc(c.objectifMois ?? 0)}" data-change="cat" data-i="${k}" data-k="objectifMois" data-num></label>
       <label class="field" style="flex:3;min-width:200px"><span>Mots reconnus à la dictée</span><input type="text" value="${esc((c.mots ?? []).join(', '))}" data-change="cat" data-i="${k}" data-k="mots"></label>
     </div>`).join('')}</div>
   </section>
@@ -130,7 +131,9 @@ function sectionAgenda(cfg) {
   const imp = store.get('reglages', 'agendaIphone');
   const nb = rdvs().length;
   const urlIssues = cfg.owner && cfg.repo ? `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/issues` : 'https://api.github.com/repos/<compte>/<dépôt>/issues';
-  const webcal = cal.url ? cal.url.replace(/^https:/, 'webcal:') : '';
+  // Lien lu dans les données synchronisées : jamais autre chose qu'un gist (pas de « javascript: » cliquable).
+  const urlCal = /^https:\/\/gist\.githubusercontent\.com\//.test(cal.url ?? '') ? cal.url : '';
+  const webcal = urlCal.replace(/^https:/, 'webcal:');
   // Sur Android (Galaxy Fold…), pas de Raccourcis : ICSx⁵ pour l'abonnement, l'app AM Agenda pour l'envoi.
   const android = /Android/i.test(navigator.userAgent);
   const depot = cfg.owner && cfg.repo ? `${cfg.owner}/${cfg.repo}` : 'compte/dépôt';
@@ -144,7 +147,7 @@ function sectionAgenda(cfg) {
     ${cal.actif ? `
       <label class="check small" style="margin-top:6px"><input type="checkbox" data-change="cal-noms" ${cal.nomsComplets ? 'checked' : ''}> Noms complets (sinon initiales, recommandé : visibles sur l’écran verrouillé)</label>
       ${calendrier.message ? `<p class="small ${calendrier.message.includes('non publié') ? '' : 'muted'}" style="${calendrier.message.includes('non publié') ? 'color:var(--danger)' : ''}">${esc(calendrier.message)}</p>` : ''}
-      ${cal.url ? `<div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="text" readonly value="${esc(cal.url)}" aria-label="Lien d’abonnement" style="font-size:12px">
+      ${urlCal ? `<div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="text" readonly value="${esc(urlCal)}" aria-label="Lien d’abonnement" style="font-size:12px">
           <button class="btn small" data-act="cal-copier">Copier</button></div>
         <div class="row" style="margin-top:8px"><a class="btn primary small" href="${esc(webcal)}">S’abonner sur cet appareil</a></div>`
         : '<p class="small muted">Le lien d’abonnement apparaîtra après la prochaine synchronisation.</p>'}
@@ -166,14 +169,14 @@ function sectionAgenda(cfg) {
     <h3 style="margin:18px 0 6px">${android ? '2. Vos rendez-vous du téléphone (Outlook…) dans AgenceManager' : '2. Vos rendez-vous de l’iPhone dans AgenceManager'}</h3>
     <p class="small muted" style="margin-top:0">${android ? 'L’app <b>AM Agenda</b>' : 'Un Raccourci'} envoie les rendez-vous des 31 prochains jours. Ils apparaissent hachurés dans le planning, en lecture seule, et sont pris en compte pour les conflits et les créneaux libres.</p>
     <div class="row small" style="margin-bottom:8px">
-      ${imp?.dernierImport ? `<span class="pill ok">Dernier import : ${esc(new Date(imp.dernierImport).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</span><span class="pill">${nb} rendez-vous</span>${imp.ignores ? `<span class="pill warn">${imp.ignores} ligne(s) illisible(s)</span>` : ''}` : '<span class="pill">Aucun import pour l’instant</span>'}
+      ${imp?.dernierImport ? `<span class="pill ok">Dernier import : ${esc(new Date(imp.dernierImport).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</span><span class="pill">${nb} rendez-vous</span>${imp.ignores ? `<span class="pill warn">${esc(imp.ignores)} ligne(s) illisible(s)</span>` : ''}` : '<span class="pill">Aucun import pour l’instant</span>'}
       ${nb ? '<button class="btn small ghost danger" data-act="agenda-effacer">Effacer les rendez-vous importés</button>' : ''}
     </div>
     ${android ? `<details open><summary class="small" style="cursor:pointer;font-weight:600">Installer AM Agenda (5 minutes)</summary>
       <ol class="steps small">
         <li>Vérifiez que vos réunions Outlook apparaissent dans <b>Samsung Calendar</b>. Sinon, dans Outlook : Paramètres → votre compte → <b>Synchroniser les calendriers</b>.</li>
         <li><a class="btn small" href="${URL_APK_AGENDA}">Télécharger AM Agenda</a> puis ouvrez le fichier ; autorisez Chrome à installer des applications si Android le demande.</li>
-        <li>Dans AM Agenda : dépôt <code>${esc(depot)}</code>, votre clé (droit <i>Issues</i> en lecture et écriture), les calendriers à envoyer, et l’envoi automatique (toutes les 3 heures par exemple).</li>
+        <li>Dans AM Agenda : dépôt <code>${esc(depot)}</code>, une clé réservée à cette app (dépôt de données seul, droit <i>Issues</i> en lecture et écriture, rien d’autre), les calendriers à envoyer, et l’envoi automatique (toutes les 3 heures par exemple).</li>
         <li>Paramètres de l’app AM Agenda → Batterie → <b>Non restreinte</b>, sinon Samsung peut retarder les envois.</li>
         <li>Touchez <b>Envoyer maintenant</b> : les rendez-vous arrivent ici à la synchro suivante.</li>
       </ol>
@@ -190,7 +193,7 @@ function sectionAgenda(cfg) {
         <li>Action <b>Obtenir le contenu de l’URL</b> :
           <pre class="code">URL : ${esc(urlIssues)}
 Méthode : POST
-En-têtes : Authorization = Bearer &lt;votre clé&gt;
+En-têtes : Authorization = Bearer &lt;clé réservée au Raccourci&gt;
            Accept = application/vnd.github+json
 Corps (JSON) : title = Agenda
                body = [Texte]</pre></li>
@@ -251,7 +254,7 @@ function sectionBO(cfg) {
             <span class="faint">→</span>
             <select data-change="bo-corr" data-bo="${esc(boId)}" style="max-width:240px" aria-label="Correspondant de ${esc(c.nom)}">
               <option value="">Non relié</option>
-              ${am.map(a => `<option value="${a.id}"${a.id === choisi ? ' selected' : ''}>${esc(nomAM(a.id))}</option>`).join('')}
+              ${am.map(a => `<option value="${esc(a.id)}"${a.id === choisi ? ' selected' : ''}>${esc(nomAM(a.id))}</option>`).join('')}
             </select>
             ${aVerifier ? '<span class="pill warn">orthographe différente : à vérifier</span>' : ''}
             ${!choisi && s?.amId ? `<span class="pill">suggestion : ${esc(nomAM(s.amId))}</span>` : ''}

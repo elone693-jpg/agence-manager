@@ -1,9 +1,10 @@
-// Scène 3D des objectifs du mois (Three.js chargé à la demande), reprise de l'objet Stage de la charte.
+// Scène 3D des objectifs du mois (Three.js, copie locale vérifiée, chargé à la demande), reprise de l'objet Stage de la charte.
 // Un seul moteur WebGL, déplacé d'un emplacement à l'autre et jamais recréé par un rendu ; ≤ 30 i/s ;
 // arrêt quand l'onglet est caché ou la scène hors écran. Sans Three.js ou WebGL (hors ligne, vieil appareil),
 // la version à plat de l'emplacement reste affichée.
 
-const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+// Jamais depuis un CDN : un script tiers modifié lirait la clé de synchro (et, dans l'app Mac, aurait l'accès au Mac).
+const THREE_URL = new URL('../vendor/three.module.min.js', import.meta.url).href;
 const FONT = '"Nunito Sans",system-ui,sans-serif';
 
 export const Stage = (() => {
@@ -12,11 +13,10 @@ export const Stage = (() => {
   let T = null, ok = null, chargement = null, R = null, scene, cam, crees = 0, enMarche = false, raf = 0, dernier = 0, visible = true, slot = null;
   let introT0 = 0, introFin = 0, obj = null, cle = '';
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const url = () => (typeof globalThis.__threeURL === 'string' ? globalThis.__threeURL : THREE_URL);
 
   function ready() {
     if (ok !== null) return Promise.resolve(ok);
-    if (!chargement) chargement = import(url()).then(m => { T = m; try { init(); ok = true; } catch { ok = false; } return ok; }).catch(() => { ok = false; return false; });
+    if (!chargement) chargement = import(THREE_URL).then(m => { T = m; try { init(); ok = true; } catch { ok = false; } return ok; }).catch(() => { ok = false; return false; });
     return chargement;
   }
   function init() {

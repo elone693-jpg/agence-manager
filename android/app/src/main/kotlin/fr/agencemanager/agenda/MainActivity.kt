@@ -74,7 +74,7 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; isSingleLine = true
         }
         colonne.addView(cle)
-        colonne.addView(note("Clé « fine-grained » limitée à ce dépôt, droit Issues en lecture et écriture (la même que pour le Raccourci)."))
+        colonne.addView(note("Clé « fine-grained » limitée à ce dépôt, droit Issues en lecture et écriture, rien d'autre. N'utilisez pas la clé de synchro d'AgenceManager."))
 
         colonne.addView(titre("Calendriers envoyés"))
         if (checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {

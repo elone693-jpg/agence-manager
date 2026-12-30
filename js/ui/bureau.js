@@ -6,6 +6,8 @@
 // office et le calendrier abonné marchent comme sur le web, sans toucher à leur logique.
 // L'accès sert aussi à garder une copie des données sur le Mac et à enregistrer les exports.
 
+import { assainir } from '../core/store.js';
+
 const HOTES = /^https:\/\/(api\.github\.com|gist\.githubusercontent\.com|[\w-]+\.github\.io)\//;
 export const SITE = 'https://elone693-jpg.github.io/agence-manager/';
 const DOSSIER = '~/Library/Application Support/AgenceManager';
@@ -24,9 +26,11 @@ export const citer = s => `"${String(s).replace(/[\\"]/g, m => `\\${m}`).replace
 export async function fetchParCurl(desktop, url, init = {}) {
   const tmp = `${await desktop.os.tmpdir()}/agence-manager-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const entete = init.headers instanceof Headers ? Object.fromEntries(init.headers) : (init.headers ?? {});
+  // Une redirection ne peut pas faire quitter HTTPS (http n'existe que dans les tests, HOTES l'exclut).
+  const proto = `proto = "=${String(url).startsWith('http://') ? 'http' : 'https'}"`;
   const lignes = [`url = ${citer(String(url))}`, `request = ${citer(init.method ?? 'GET')}`,
     ...Object.entries(entete).map(([k, v]) => `header = ${citer(`${k}: ${v}`)}`),
-    `output = ${citer(`${tmp}.rep`)}`, 'write-out = "%{http_code}"', 'silent', 'show-error', 'location', 'max-time = 60'];
+    `output = ${citer(`${tmp}.rep`)}`, 'write-out = "%{http_code}"', 'silent', 'show-error', 'location', proto, `proto-redir${proto.slice(5)}`, 'max-time = 60'];
   if (init.body != null) {
     await desktop.fs.writeFile(`${tmp}.corps`, String(init.body), 'utf8');
     lignes.push(`data-binary = ${citer(`@${tmp}.corps`)}`);
@@ -169,7 +173,7 @@ async function copieDuMac(store, toast) {
   if (vide && await fs.exists(COPIE).catch(() => false)) {
     try {
       const data = JSON.parse(await fs.readFile(COPIE, 'utf8'));
-      if (data?.equipe) { store.replace(data); toast('Données reprises de la copie enregistrée sur ce Mac.'); }
+      if (data?.equipe) { store.replace(assainir(data)); toast('Données reprises de la copie enregistrée sur ce Mac.'); }
     } catch { /* copie illisible : on garde l'état actuel */ }
   }
   let minuteur;

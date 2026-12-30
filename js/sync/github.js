@@ -4,7 +4,7 @@
 // La clé d'accès (jeton « fine-grained » limité à ce dépôt : Contents + Issues en lecture/écriture)
 // reste sur l'appareil et n'est envoyée qu'à api.github.com.
 
-import { merge, sameData } from '../core/store.js';
+import { assainir, merge, sameData } from '../core/store.js';
 
 const API = 'https://api.github.com';
 const FICHIER = 'donnees.json';
@@ -76,7 +76,7 @@ export class GitHubSync {
     if (status === 404) return { data: null, sha: null };
     let b64 = json.content;
     if (!b64 && json.sha) b64 = (await this.api(`/git/blobs/${json.sha}`)).json.content; // fichier > 1 Mo
-    return { data: JSON.parse(b64ToUtf8(b64)), sha: json.sha };
+    return { data: assainir(JSON.parse(b64ToUtf8(b64))), sha: json.sha };
   }
 
   async ecrire(data, sha) {
@@ -119,6 +119,11 @@ export class GitHubSync {
     }
     const { json } = await this.requete(`${API}/gists`, { method: 'POST', body: { description: 'AgenceManager — calendrier (ne pas partager le lien)', public: false, files } });
     return { gistId: json.id, url: urlAbonnement(json), cree: true };
+  }
+
+  // Arrêt de la publication : le gist et toutes ses anciennes versions disparaissent (déjà supprimé : rien à faire).
+  async supprimerCalendrier(gistId) {
+    try { await this.requete(`${API}/gists/${encodeURIComponent(gistId)}`, { method: 'DELETE' }); } catch (e) { if (e.status !== 404) throw e; }
   }
 
   async dictees() {

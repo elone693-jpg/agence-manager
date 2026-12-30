@@ -18,7 +18,7 @@ Ce dépôt public ne contient que le code. Les données sont dans un dépôt pri
 
 ## Apparence
 
-Bandeau turquoise, onglets en pastilles, police Nunito Sans, mode sombre turquoise nuit, d'après la charte de l'outil « Suivi des affaires » ([`docs/charte-design.md`](docs/charte-design.md) ; choix propres à cette app dans [`docs/decisions-design.md`](docs/decisions-design.md)). Les objectifs du mois s'affichent en 3D sur Aujourd'hui (Three.js chargé à la demande, version à plat hors ligne) et une célébration salue un objectif atteint par une action de l'utilisateur. Animations coupées si l'appareil demande moins de mouvement.
+Bandeau turquoise, onglets en pastilles, police Nunito Sans, mode sombre turquoise nuit, d'après la charte de l'outil « Suivi des affaires » ([`docs/charte-design.md`](docs/charte-design.md) ; choix propres à cette app dans [`docs/decisions-design.md`](docs/decisions-design.md)). Les objectifs du mois s'affichent en 3D sur Aujourd'hui (Three.js, copie locale dans `js/vendor/`, chargé à la demande) et une célébration salue un objectif atteint par une action de l'utilisateur. Animations coupées si l'appareil demande moins de mouvement.
 
 ## Application Mac
 
@@ -72,7 +72,7 @@ Réglages → **Outil back office** : AgenceManager lit en lecture seule le fich
 Conception : `docs/superpowers/specs/2026-12-13-fusion-back-office-design.md`. Livraison en 5 étapes ; l'ancien outil reste l'outil de saisie jusqu'à l'étape 4.
 
 - Étape 1 (version 1.13.0, faite) : cœur sans changement visible. `js/core/rotation.js` (calendrier du back office : fériés de métropole et décisions de la direction ; moteur de rotation), `js/core/conversionBO.js` (données de l'ancien outil vers AgenceManager), `js/core/bureaux.js` (jours à risque, bureaux). Les absences acceptent une répétition (`rec`) et l'absence sans fin (`sansFin`).
-- Preuve de conformité : `tests/rotation-conformite.test.mjs` compare jour par jour l'ancien moteur (`tests/fixtures/rotation-back-office.html`) et le nouveau, sur un scénario écrit et 200 jeux aléatoires, plus les bureaux et les jours à risque.
+- Preuve de conformité : `tests/rotation-conformite.test.mjs` compare jour par jour l'ancien moteur (`tests/fixtures/rotation-back-office.txt`) et le nouveau, sur un scénario écrit et 200 jeux aléatoires, plus les bureaux et les jours à risque.
 - Étape 2 (version 1.14.0, faite) : écrans. Onglet « Back office » (Planning avec échanges, décalages, fermeture ou ouverture d'un jour sur décision de la direction, ordre de passage, jours à risque, PDF du mois ; Bureaux ; Équité ; Activité), carte « Back office du jour » dans Aujourd'hui, section Back office de la fiche collaborateur, Réglages → Back office. Ces écrans restent masqués tant que les données du back office n'ont pas été reprises (étape 3) ; les données d'exemple permettent de les essayer. Déjà utilisables : absences répétées (chaque semaine, une semaine sur deux, chaque mois), absences sans date de fin, saisie en masse (Équipe → Saisie en masse).
 - Version 1.14.1 : dans la rotation, seule une absence validée retire quelqu'un d'un tour ; une absence demandée ne compte plus.
 - Étape 3 (version 1.15.0, faite) : reprise des données. Réglages › Back office › « Reprendre les données du back office » ouvre un aperçu : contrôle ancien outil contre AgenceManager du début du back office à aujourd'hui + 6 mois (un écart sur un jour passé bloque, les écarts futurs demandent « J'ai vu ces écarts »), équipe (associer à une fiche ou créer), absences en double et chevauchements. « Appliquer » écrit tout en une fois ; « Annuler la reprise » remet tout comme avant tant que rien n'a été modifié depuis. Avant la date de reprise, la rotation ne compte que les absences venues du back office : le passé reste celui de l'ancien outil. Une absence du back office déjà saisie dans AgenceManager est gardée mais masquée. La reprise utilise la dernière copie lue par la synchro (« Relire maintenant » pour la rafraîchir).
@@ -80,7 +80,7 @@ Conception : `docs/superpowers/specs/2026-12-13-fusion-back-office-design.md`. L
 - Étape 4 (version 1.16.0, faite) : bascule. Dès que la reprise est appliquée, Planifier (« Éviter les jours de back office ») et la grille de présence d'Équipe lisent les jours de back office dans AgenceManager ; l'ancien outil n'est plus lu que pour signaler ses changements (bandeau), sans sa page ni son moteur. Une absence commencée avant aujourd'hui propose « Terminer hier » (fin à la veille, les jours passés ne changent pas) ; la supprimer demande confirmation. Avant la reprise, rien ne change.
   Marche à suivre (faite le 14/12/2026, historique) : 1. ouvrir l'app sur l'iPhone en ligne pour qu'elle passe en 1.16.0 ; 2. sur le Mac, synchroniser puis Réglages › Back office › « Reprendre les données du back office » ; 3. vérifier le contrôle (aucun écart passé), associer l'équipe, « Appliquer » ; 4. saisir ensuite absences et échanges dans AgenceManager seulement.
 - Étape 5 (version 1.16.1) : le rappel de 17 h lit AgenceManager (section suivante). L'ancien site renvoie vers AgenceManager depuis le 14/12/2026.
-- Version 1.17.0 (fin de la fusion) : l'ancien moteur est retiré (`js/bo/`, le dialogue de reprise et « Annuler la reprise ») ; la page de l'ancien site n'est plus qu'un renvoi. L'ancien outil n'est plus lu que pour signaler un changement dans ses données (bandeau). Un appareil pas encore synchronisé affiche les écrans du back office dès la synchro avec le Mac. Le moteur de l'ancien outil ne sert plus qu'aux tests de conformité (`tests/fixtures/moteurAncien.mjs` et `tests/fixtures/rotation-back-office.html`).
+- Version 1.17.0 (fin de la fusion) : l'ancien moteur est retiré (`js/bo/`, le dialogue de reprise et « Annuler la reprise ») ; la page de l'ancien site n'est plus qu'un renvoi. L'ancien outil n'est plus lu que pour signaler un changement dans ses données (bandeau). Un appareil pas encore synchronisé affiche les écrans du back office dès la synchro avec le Mac. Le moteur de l'ancien outil ne sert plus qu'aux tests de conformité (`tests/fixtures/moteurAncien.mjs` et `tests/fixtures/rotation-back-office.txt`).
 
 ## Jours fixes de back office (version 1.23.0)
 
@@ -153,7 +153,7 @@ Android n'a pas de Raccourcis. Les deux sens de l'agenda passent par deux apps, 
 
 Construction : `.github/workflows/agenda-android.yml` teste la mise en forme (`android/format`, test Kotlin et `tests/agendaAndroid.test.mjs` sur le même fichier attendu), construit l'APK et le publie sur la release `agenda-android`. La publication exige deux secrets du dépôt, `AGENDA_KEYSTORE_B64` et `AGENDA_KEYSTORE_PASSWORD` : sans la même clé de signature, Android refuse les mises à jour. Sans ces secrets, l'APK de débogage est seulement joint au build.
 
-Limites : non essayée sur un vrai téléphone ; l'économiseur de batterie de Samsung peut retarder l'envoi automatique (régler l'app sur « Non restreinte ») ; la clé GitHub est stockée sans chiffrement supplémentaire dans l'espace privé de l'app.
+Limites : non essayée sur un vrai téléphone ; l'économiseur de batterie de Samsung peut retarder l'envoi automatique (régler l'app sur « Non restreinte ») ; la clé GitHub est chiffrée par le Keystore d'Android (à ressaisir sur un nouveau téléphone).
 **Calendrier → App.** Un Raccourci (« Agenda vers AgenceManager », étapes dans Réglages) lit les rendez-vous des 31 prochains jours, hors calendrier « AgenceManager », et les dépose dans le dépôt privé (issue « Agenda »). À la synchro, l'app remplace les rendez-vous à venir par ce nouvel instantané, ce qui reprend aussi les déplacements et suppressions. Ils apparaissent hachurés, en lecture seule, et comptent dans les conflits et la recherche de créneaux libres. Une automatisation iOS (*Heure de la journée*, *Exécuter immédiatement*) peut le lancer chaque matin.
 
 ## Territoire et fuseau horaire
@@ -170,6 +170,16 @@ Le territoire de l'agence est déduit du fuseau de l'appareil (ex. Guadeloupe) e
 
 Outil hébergé hors du système d'information de l'employeur : vérifier avec le DPO ou la DSI avant d'y saisir des données réelles de collaborateurs. Ne jamais saisir de motif médical (le type « Maladie » suffit). L'export calendrier affiche les noms en initiales et n'indique jamais le type d'absence.
 
+## Sécurité (version 1.23.1)
+
+- **Jumelage** : ouvrir un lien de jumelage demande toujours confirmation en affichant le dépôt visé ; « Annuler » ne connecte rien et n'envoie rien.
+- **Données reçues** (dépôt, sauvegarde importée, copie du Mac) : nettoyées par `assainir` (`js/core/store.js`), puis échappées à l'affichage. Toute valeur insérée dans du HTML passe par `esc`, nombres et identifiants compris.
+- **Scripts** : aucun script tiers en ligne. Politique de sécurité dans `js/csp.js` (site seulement ; l'artefact a la sienne).
+- **Dépôt de données** : la synchro vérifie qu'il est privé au premier envoi puis chaque heure, et s'arrête sinon.
+- **Calendrier publié** : prénoms et noms de l'équipe en initiales, titres compris ; décocher la publication supprime le gist.
+- **Clés GitHub** : une par usage. Synchro : Contents, Issues, Gists. Raccourcis et AM Agenda : Issues seulement.
+- **Limite connue** : tous les sites de `elone693-jpg.github.io` partagent le même stockage du navigateur. Une faille dans l'un donne accès à la clé de synchro des autres ; seul un domaine propre à chaque app les isole.
+
 ## Développement
 
 ```bash
@@ -180,7 +190,7 @@ npm test
 npm start
 ```
 
-Aucune dépendance : HTML, CSS et modules JavaScript natifs. `npm start` lance un petit serveur local (`scripts/serve.mjs`, port 8642). Le service worker (hors ligne) n'est actif qu'en HTTPS.
+Aucune dépendance : HTML, CSS et modules JavaScript natifs. `npm start` lance un petit serveur local (`scripts/serve.mjs`, port 8642), joignable depuis ce Mac seulement ; pour un essai sur téléphone en Wi-Fi : `node scripts/serve.mjs --reseau`. Le service worker (hors ligne) n'est actif qu'en HTTPS.
 
 Publier une nouvelle version : changer `VERSION` dans `sw.js` et dans `js/app.js`, lancer les tests, puis pousser sur la branche servie par GitHub Pages.
 

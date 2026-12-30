@@ -10,7 +10,7 @@ import { addDays, dow } from '../js/core/dates.js';
 import { composerRappel } from '../scripts/rappel.mjs';
 import { scenario } from './fixtures/scenarioBO.mjs';
 
-const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
+const ANCIEN = readFileSync('tests/fixtures/rotation-back-office.txt', 'utf8');
 const T0 = Date.parse('2026-12-14T09:00:00');
 
 // Données d'AgenceManager après une reprise de l'ancien outil (scénario partagé), écrites le 14/12/2026.

@@ -103,7 +103,7 @@ function renderActivite() {
   const tete = `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px"><h2 style="margin:0">Activité du back office</h2><span class="spacer"></span>${seg}</div>
     <p class="tiny muted" style="margin:0 0 10px">Volumes saisis dans la carte « Back office du jour », du ${esc(fmtCourt(from))} à aujourd’hui.</p>`;
   if (!a.joursSaisis) return `${tete}<section class="card"><p style="margin:0">Pas encore de volumes saisis. Remplissez les compteurs du jour (mails en début et fin de journée, appels) ou le nombre traité pour chaque tâche dans Aujourd’hui.</p></section>`;
-  const tuile = (titre, val, sous) => `<div class="card bo-tuile"><span class="tiny muted">${esc(titre)}</span><b>${val}</b><small class="muted">${esc(sous)}</small></div>`;
+  const tuile = (titre, val, sous) => `<div class="card bo-tuile"><span class="tiny muted">${esc(titre)}</span><b>${esc(val)}</b><small class="muted">${esc(sous)}</small></div>`;
   const cpt = (k, lib) => tuile(`${lib} (moyenne)`, a.cpt[k] ? fmtN(a.cpt[k].moyenne) : '–', a.cpt[k] ? `${a.cpt[k].n} jour(s)` : 'aucune saisie');
   const tuiles = [
     tuile('Jours saisis', a.joursSaisis, `sur ${a.jours} jours ouvrés`), cpt('md', 'Mails en début de journée'), cpt('mf', 'Mails en fin de journée'),

@@ -1,7 +1,7 @@
 // Jumelage d'un appareil par QR code : affichage sur l'appareil déjà connecté, scanner sur le nouveau.
 
 import { store, sync } from './ctx.js';
-import { esc, ouvrirDialogue, toast, confirmer, ICONES } from './dom.js';
+import { esc, ouvrirDialogue, toast, ICONES } from './dom.js';
 import { lienJumelage, lireJumelage } from '../sync/jumelage.js';
 import { bureau, SITE } from './bureau.js';
 import { emptyData } from '../core/store.js';
@@ -34,7 +34,7 @@ export async function afficherCodeJumelage() {
         <li>Sur le téléphone, ouvrez <b>AgenceManager depuis son icône</b> sur l’écran d’accueil (installez-la d’abord si besoin : iPhone, Safari → Partager → Sur l’écran d’accueil ; Android, Chrome → ⋮ → Ajouter à l’écran d’accueil).</li>
         <li>Réglages → Synchronisation → <b>Scanner le code du Mac</b>, puis visez ce QR code. Sur Android, l’appareil photo Samsung peut aussi le lire : il ouvre le lien de jumelage.</li>
       </ol>
-      <p class="small muted" style="margin:0;text-align:left;align-self:stretch">Pour l’app Mac, qui n’a pas d’appareil photo : <b>copiez le lien</b>, puis collez-le dans l’app (Réglages → Synchronisation → Scanner le code du Mac). Copié sur l’iPhone, il se colle sur le Mac ; sur Android, envoyez-le-vous puis collez-le.</p>
+      <p class="small muted" style="margin:0;text-align:left;align-self:stretch">Pour l’app Mac, qui n’a pas d’appareil photo : <b>copiez le lien</b>, puis collez-le dans l’app (Réglages → Synchronisation → Scanner le code du Mac). Copié sur l’iPhone, il se colle sur le Mac ; sur Android, passez par un gestionnaire de mots de passe. Pas de mail ni de messagerie : ce lien contient votre clé.</p>
       <button class="btn" type="button" data-copier>Copier le lien</button>
       <p class="tiny" style="margin:0;color:var(--danger)">Ce code donne accès à vos données : ne le montrez à personne et fermez cette fenêtre ensuite.</p>
     </div>
@@ -143,7 +143,46 @@ function collerJumelage() {
 // ---------- Connexion avec la configuration reçue ----------
 const aDesDonnees = () => store.list('equipe').length + store.list('taches').length + store.list('absences').length > 0;
 
-export async function appliquerJumelage(cfg) {
+// Choix explicite avant tout envoi : fermer la boîte ou « Annuler » ne connecte rien.
+function choisirJumelage(cfg, { ancien, donnees, parLien }) {
+  const cible = `${cfg.owner}/${cfg.repo}`;
+  return new Promise(resolve => {
+    let choix = null;
+    ouvrirDialogue(`
+      <div class="dlg-head"><h2>Connecter cet appareil ?</h2></div>
+      <div class="dlg-body">
+        <p style="margin:0">Dépôt de données : <b>${esc(cible)}</b></p>
+        ${ancien ? `<div class="alert warn">Cet appareil est déjà connecté à <b>${esc(`${ancien.owner}/${ancien.repo}`)}</b> : il le quitterait.</div>` : ''}
+        ${parLien ? '<p class="small" style="margin:0">Cette demande vient d’un lien. Continuez seulement si vous venez de créer ce code sur votre autre appareil et si le compte ci-dessus est le vôtre.</p>' : ''}
+        ${donnees ? '<p class="small" style="margin:0"><b>Remplacer</b> : les données de cet appareil (par exemple l’exemple de démonstration) laissent la place à celles du dépôt. <b>Fusionner</b> : elles sont envoyées dans ce dépôt.</p>' : ''}
+      </div>
+      <div class="dlg-foot"><button class="btn" data-close autofocus>Annuler</button><span class="spacer"></span>
+        ${donnees ? '<button class="btn" data-choix="fusionner">Fusionner</button><button class="btn primary" data-choix="remplacer">Remplacer</button>' : '<button class="btn primary" data-choix="remplacer">Connecter</button>'}
+      </div>`, {
+      onMount: (dlg, fermer) => dlg.querySelectorAll('[data-choix]').forEach(b => { b.onclick = () => { choix = b.dataset.choix; fermer(); }; }),
+      onClose: () => resolve(choix),
+    });
+  });
+}
+
+// parLien : adresse ouverte hors de l'app (message, page web, appareil photo), donc peut-être envoyée par un tiers.
+export async function appliquerJumelage(cfg, { parLien = false } = {}) {
+  const ancien = sync.config()?.token ? sync.config() : null;
+  if (ancien?.token === cfg.token && ancien.repo === cfg.repo && ancien.owner === cfg.owner) {
+    toast('Cet appareil est déjà connecté.');
+    return sync.lancer();
+  }
+  const memeDepot = ancien?.owner === cfg.owner && ancien?.repo === cfg.repo; // clé renouvelée : rien à remplacer
+  const donnees = aDesDonnees() && !memeDepot;
+  if (parLien || donnees || ancien) {
+    const choix = await choisirJumelage(cfg, { ancien: memeDepot ? null : ancien, donnees, parLien });
+    if (!choix) return toast('Connexion annulée : rien n’a changé.');
+    if (choix === 'fusionner') return connecter(cfg, false);
+  }
+  return connecter(cfg, !memeDepot);
+}
+
+async function connecter(cfg, repartirDeZero) {
   const { GitHubSync } = await import('../sync/github.js');
   toast('Connexion…');
   try {
@@ -151,16 +190,7 @@ export async function appliquerJumelage(cfg) {
   } catch (e) {
     return toast(e.message || 'Connexion impossible.', { duree: 7000 });
   }
-  const dejaLa = sync.config();
-  if (dejaLa?.token === cfg.token && dejaLa.repo === cfg.repo && dejaLa.owner === cfg.owner) {
-    toast('Cet appareil est déjà connecté.');
-    return sync.lancer();
-  }
-  // Un appareil neuf repart des données synchronisées. S'il contient déjà des données, on demande.
-  if (!aDesDonnees()) store.replace(emptyData(0));
-  else if (await confirmer('Cet appareil contient déjà des données (par exemple l’exemple de démonstration). Les remplacer par vos données synchronisées ?', { ok: 'Remplacer (recommandé)' })) {
-    store.replace(emptyData(0));
-  }
+  if (repartirDeZero) store.replace(emptyData(0));
   sync.configurer(cfg);
   await sync.lancer();
   toast(sync.etat === 'ok' ? 'Appareil connecté : vos données sont là.' : `Connecté, mais : ${sync.message}`, { duree: 6000 });
@@ -171,7 +201,7 @@ export function traiterLienJumelage() {
   if (!location.hash.startsWith('#/jumeler')) return false;
   const cfg = lireJumelage(location.hash);
   history.replaceState(null, '', `${location.pathname}${location.search}#/reglages`);
-  if (cfg) appliquerJumelage(cfg);
+  if (cfg) appliquerJumelage(cfg, { parLien: true });
   else toast('Code de jumelage illisible.');
   return true;
 }

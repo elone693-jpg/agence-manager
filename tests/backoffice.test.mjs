@@ -40,10 +40,10 @@ test('récurrences : une semaine sur deux, et mensuelle (dernier vendredi)', () 
 test('conversion au format AgenceManager : plages regroupées, demi-journées jour par jour, non reliés ignorés', () => {
   const j = joursAbsenceBO(payload, '2026-12-01', '2026-12-31');
   const a = absencesPourAM(j, { c1: 'am-capucine', c2: 'am-anatole' });
-  const mir = a.filter(x => x.collab === 'am-capucine');
-  assert.deepEqual(mir.map(x => [x.du, x.au, x.portionDebut]), [['2026-12-07', '2026-12-09', 'journee']]);
-  assert.equal(mir[0].type, 'conges');
-  assert.equal(mir[0].source, 'bo');
+  const cap = a.filter(x => x.collab === 'am-capucine');
+  assert.deepEqual(cap.map(x => [x.du, x.au, x.portionDebut]), [['2026-12-07', '2026-12-09', 'journee']]);
+  assert.equal(cap[0].type, 'conges');
+  assert.equal(cap[0].source, 'bo');
   assert.equal(a.filter(x => x.collab === 'am-anatole').length, 5);
   assert.ok(!a.some(x => x.collab === undefined), 'collaborateur non relié ignoré');
 });
@@ -51,7 +51,7 @@ test('conversion au format AgenceManager : plages regroupées, demi-journées jo
 test('correspondance des noms : prénom seul, nom complet, orthographe voisine à confirmer', () => {
   const am = [
     { id: 'A', prenom: 'Capucine', nom: 'EXEMPLE' }, { id: 'B', prenom: 'Anatole', nom: 'FICTIF' },
-    { id: 'C', prenom: 'Ondinne', nom: 'MODELE' }, { id: 'D', prenom: 'Ulysse', nom: 'TESTARD' }, { id: 'E', prenom: 'Fred', nom: 'X' },
+    { id: 'C', prenom: 'Ondinne', nom: 'MODELE' }, { id: 'D', prenom: 'Ulysse', nom: 'TESTARD' }, { id: 'E', prenom: 'Camille', nom: 'X' },
   ];
   const r = Object.fromEntries(proposerCorrespondances(payload.data.equipe, am).map(x => [x.boId, [x.amId, x.certitude]]));
   assert.deepEqual(r.c1, ['A', 'sure']);
@@ -63,7 +63,7 @@ test('correspondance des noms : prénom seul, nom complet, orthographe voisine �
 });
 
 test('moteur réel du back office : une personne par jour, jamais une absente, jours fériés vides', () => {
-  const html = readFileSync('tests/fixtures/rotation-back-office.html', 'utf8');
+  const html = readFileSync('tests/fixtures/rotation-back-office.txt', 'utf8');
   const jours = executerMoteur(html, payload, { today: '2026-12-06', from: '2026-12-07', to: '2026-12-31' });
   const services = servicesBO(jours);
   const ouvres = Object.keys(services);
