@@ -59,7 +59,7 @@ export function render() {
     <section class="card">
       <header><h2>À traiter</h2></header>
       <div class="stack">
-        ${ligneAlerte('#/planifier', aReplanifier, 'moment(s) à replanifier : absence', 'danger')}
+        ${ligneAlerte('#/planifier', aReplanifier, 'moment(s) à replanifier', 'danger')}
         ${ligneAlerte('#/planifier', aPlanifierMois, `double(s) écoute(s) / entretien(s) à planifier en ${fmtMois(`${moisPlanif}-01`).split(' ')[0]}`, 'warn')}
         ${ligneAlerte('#/avalider', inbox, 'dictée(s) à valider', 'accent')}
         ${ligneAlerte('#/taches?f=retard', retard.length, 'tâche(s) en retard', 'danger')}

@@ -82,6 +82,16 @@ Conception : `docs/superpowers/specs/2026-12-13-fusion-back-office-design.md`. L
 - Étape 5 (version 1.16.1) : le rappel de 17 h lit AgenceManager (section suivante). L'ancien site renvoie vers AgenceManager depuis le 14/12/2026.
 - Version 1.17.0 (fin de la fusion) : l'ancien moteur est retiré (`js/bo/`, le dialogue de reprise et « Annuler la reprise ») ; la page de l'ancien site n'est plus qu'un renvoi. L'ancien outil n'est plus lu que pour signaler un changement dans ses données (bandeau). Un appareil pas encore synchronisé affiche les écrans du back office dès la synchro avec le Mac. Le moteur de l'ancien outil ne sert plus qu'aux tests de conformité (`tests/fixtures/moteurAncien.mjs` et `tests/fixtures/rotation-back-office.html`).
 
+## Jours fixes de back office (version 1.23.0)
+
+« Tous les mercredis, c'est X », à partir d'une date : toutes les semaines suivantes changent d'un coup, rien ne change avant. Deux façons : Back office › Planning › *Changer* sur un jour, puis « Tous les mercredis à partir du… » ; ou la carte **Jours fixes**, pour régler la semaine entière avec les conséquences avant d'appliquer.
+
+- La personne passe ce jour-là si elle est présente toute la journée ; absente, la rotation désigne quelqu'un d'autre. Les autres jours se partagent entre les autres ; elle n'y est prise qu'en dernier recours.
+- Un échange, un décalage, un férié ou une fermeture passe avant le jour fixe. Le choix est explicite : « pas deux lundis de suite » et « jours à éviter » ne le bloquent pas.
+- Tout ce qui lit la rotation suit : présence, équité, PDF du mois, rappel de 17 h, planificateur.
+- Une double écoute ou un entretien mensuel qui tombe un jour de back office de la personne apparaît dans « À replanifier » si une date sans back office existe dans le mois. *Déplacer* ou *Garder cette date* : rien ne bouge tout seul. Suit l'option « Éviter les jours de back office ».
+- Données : `reglages.general.backoffice.joursFixes`, liste de `{ jour, collab, depuis }`. Conception : `docs/superpowers/specs/2026-12-30-bo-jours-fixes-design.md`. Tests : `tests/joursFixes.test.mjs`.
+
 ## Rappel par mail (17 h, jours ouvrés)
 
 `scripts/rappel.mjs` prépare le mail de la veille : qui est de back office le prochain jour ouvré (week-ends, fériés de métropole et jours fermés par la direction sautés), relais, demi-journée non couverte, doublure, échange ou décalage, absents, programme, tâches cochées du jour, jours à risque sur 2 semaines. Il lit `donnees.json` du dépôt privé d'AgenceManager avec `gh` (déjà connecté sur le Mac) et calcule avec le moteur de l'app. Si le dépôt est illisible (clé `gh` expirée, GitHub indisponible), il lit la copie tenue par l'app Mac (`~/Library/Application Support/AgenceManager/donnees.json`) et le dit en fin de mail. Sortie : `{envoyer, sujet, texte}` ; `{envoyer: false, raison}` le week-end, avant la reprise du back office, sans personne dans la rotation, ou si ni le dépôt ni la copie ne sont lisibles.

@@ -6,6 +6,7 @@
 // en fin de file ; une absente garde sa place. Si personne n'est là toute la journée : relais matin / après-midi.
 // Ajustements d'un jour : échange (le titulaire reprend le prochain tour du remplaçant) ou décalage (la suite glisse).
 // Règles souples : jours à éviter, pas deux tours de suite, pas deux lundis de suite, pas le lundi après le vendredi.
+// Ajout propre à AgenceManager : jours fixes (« tous les mercredis, c'est X »). Sans jour fixe, rien ne diffère de l'ancien moteur.
 
 import { addDays, dow, mondayOf, feries } from './dates.js';
 import { absencesLe } from './equipe.js';
@@ -31,6 +32,17 @@ export function portionService(jour, id) {
 export const enRotation = (c, d) => !!c.actif && (!c.debut || c.debut <= d) && (!c.fin || c.fin >= d);
 export const enDoublure = (c, d) => !!(c?.doublure?.tuteur && c.doublure.jusqu && d <= c.doublure.jusqu);
 
+// Jours fixes : [{ jour: 0..4, collab: id | '', depuis }]. Règle en vigueur à la date d pour chaque jour de semaine :
+// la dernière commencée ; '' = la rotation décide.
+export function fixesAu(joursFixes, d) {
+  const out = { 0: '', 1: '', 2: '', 3: '', 4: '' }, debut = {};
+  for (const f of joursFixes ?? []) {
+    if (f.depuis <= d && (debut[f.jour] === undefined || f.depuis >= debut[f.jour])) { out[f.jour] = f.collab || ''; debut[f.jour] = f.depuis; }
+  }
+  return out;
+}
+export const fixeLe = (joursFixes, d) => fixesAu(joursFixes, d)[dow(d)] ?? '';
+
 function celluleDe(affectations, d) {
   const c = affectations?.[mondayOf(d)]?.cells?.[d];
   if (!c) return null;
@@ -44,7 +56,7 @@ function celluleDe(affectations, d) {
  * @param ferie        date → nom du jour non travaillé, ou ''
  * @param affectations { lundi: { cells: { date: { ids, mode } } } }
  * @param ordres       { cle: { depuis, ordre: [ids] } }
- * @param reglages     { debut, parJour, pasDeSuite, lundiLundi, vendrediLundi }
+ * @param reglages     { debut, parJour, pasDeSuite, lundiLundi, vendrediLundi, joursFixes }
  * @returns            { date: jour } de from à to (jours ouvrés et fériés, sans week-ends)
  */
 export function calculerRotation({ from, to, equipe, absenceDe, ferie, affectations = {}, ordres = {}, reglages: R = {} }) {
@@ -69,7 +81,7 @@ export function calculerRotation({ from, to, equipe, absenceDe, ferie, affectati
     if (dow(d) > 4) continue;
     const fer = ferie(d);
     const day = { iso: d, ferie: fer, matin: [], apresmidi: [], short: { matin: 0, apresmidi: 0 }, manual: false, relais: false,
-      absents: [], present: [], queue: [...queue], subFor: {}, swapWith: [], doublure: [], evite: [] };
+      absents: [], present: [], queue: [...queue], subFor: {}, swapWith: [], doublure: [], evite: [], fixe: '' };
     if (!fer) {
       const absM = {}, absA = {};
       for (const c of team) {
@@ -86,10 +98,16 @@ export function calculerRotation({ from, to, equipe, absenceDe, ferie, affectati
       const wd = dow(d);
       const regleLundi = id => wd === 0 && ((R.lundiLundi !== false && (doersBy[addDays(d, -7)] || []).includes(id))
         || (R.vendrediLundi !== false && (doersBy[addDays(d, -3)] || []).includes(id)));
-      const avoid = id => (C[id].eviter || []).includes(wd) || (R.pasDeSuite !== false && lastDoers.includes(id)) || regleLundi(id);
+      // Jour fixe : la personne prévue ce jour de semaine passe d'abord. Les autres jours, elle n'est prise qu'après
+      // les personnes sans jour fixe, et pas la veille de son jour si on peut l'éviter.
+      const fixes = fixesAu(R.joursFixes, d), avecFixe = new Set(Object.values(fixes).filter(Boolean));
+      day.fixe = C[fixes[wd]] && enRotation(C[fixes[wd]], d) ? fixes[wd] : '';
+      const veille = id => (wd === 4 ? R.vendrediLundi !== false && fixes[0] === id : R.pasDeSuite !== false && fixes[wd + 1] === id);
+      const avoid = id => (C[id].eviter || []).includes(wd) || (R.pasDeSuite !== false && lastDoers.includes(id)) || regleLundi(id) || veille(id);
       const holders = () => {
-        const el = queue.filter(full), ok = el.filter(id => !avoid(id));
-        const pick = [...ok, ...el.filter(avoid)].slice(0, need);
+        const tenu = day.fixe && full(day.fixe) ? [day.fixe] : [];
+        const el = queue.filter(id => full(id) && !tenu.includes(id)), ok = el.filter(id => !avoid(id));
+        const pick = [...tenu, ...ok.filter(id => !avecFixe.has(id)), ...ok.filter(id => avecFixe.has(id)), ...el.filter(avoid)].slice(0, need);
         day.evite = el.filter(id => avoid(id) && !pick.includes(id) && queue.indexOf(id) < queue.indexOf(pick[pick.length - 1] ?? id));
         return pick;
       };
