@@ -95,6 +95,7 @@ export const USAGES = [
   { id: 'lundiGras', nom: 'Lundi gras', territoires: ['guadeloupe', 'martinique', 'guyane'] },
   { id: 'mardiGras', nom: 'Mardi gras', territoires: ['guadeloupe', 'martinique', 'guyane'] },
   { id: 'cendres', nom: 'Mercredi des Cendres', territoires: ['guadeloupe', 'martinique', 'guyane'] },
+  { id: 'miCareme', nom: 'Mi-Carême (jeudi)', territoires: ['guadeloupe', 'martinique', 'guyane'] },
   { id: 'vendrediSaint', nom: 'Vendredi saint', territoires: ['guadeloupe', 'martinique', 'guyane'] },
   { id: 'schoelcher', nom: 'Fête Victor Schœlcher (21 juillet)', territoires: ['guadeloupe', 'martinique'] },
   { id: 'morts', nom: 'Jour des morts (2 novembre)', territoires: ['guadeloupe', 'martinique'] },
@@ -137,7 +138,7 @@ export function feries(year, { territoire = configFeries.territoire, usages = co
     [`${year}-12-25`]: 'Noël',
   };
   const mobiles = { vendrediSaint: [addDays(p, -2), 'Vendredi saint'], lundiGras: [addDays(p, -48), 'Lundi gras'], mardiGras: [addDays(p, -47), 'Mardi gras'],
-    cendres: [addDays(p, -46), 'Mercredi des Cendres'], schoelcher: [`${year}-07-21`, 'Fête Victor Schœlcher'], morts: [`${year}-11-02`, 'Jour des morts'] };
+    cendres: [addDays(p, -46), 'Mercredi des Cendres'], miCareme: [addDays(p, -24), 'Mi-Carême'], schoelcher: [`${year}-07-21`, 'Fête Victor Schœlcher'], morts: [`${year}-11-02`, 'Jour des morts'] };
   for (const [k, nom] of Object.entries(TERRITOIRES[territoire]?.legaux ?? {})) {
     if (mobiles[k]) res[mobiles[k][0]] = nom; else res[`${year}-${k}`] = nom;
   }

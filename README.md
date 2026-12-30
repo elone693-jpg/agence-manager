@@ -148,7 +148,7 @@ Limites : non essayée sur un vrai téléphone ; l'économiseur de batterie de S
 
 ## Territoire et fuseau horaire
 
-Le territoire de l'agence est déduit du fuseau de l'appareil (ex. Guadeloupe) et modifiable dans Réglages → Agence. Il fixe les jours fériés légaux propres (27 mai en Guadeloupe, art. L3422-2 du code du travail) et le fuseau utilisé pour l'export et l'import. Les jours chômés d'usage (jours gras, Mercredi des Cendres, Vendredi saint, 21 juillet, 2 novembre) se cochent selon l'accord d'entreprise.
+Le territoire de l'agence est déduit du fuseau de l'appareil (ex. Guadeloupe) et modifiable dans Réglages → Agence. Il fixe les jours fériés légaux propres (27 mai en Guadeloupe, art. L3422-2 du code du travail) et le fuseau utilisé pour l'export et l'import. Les jours chômés d'usage (jours gras, Mercredi des Cendres, Mi-Carême, Vendredi saint, 21 juillet, 2 novembre) se cochent selon l'accord d'entreprise.
 
 ## Limites connues
 
