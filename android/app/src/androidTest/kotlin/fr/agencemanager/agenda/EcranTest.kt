@@ -53,6 +53,7 @@ class EcranTest {
         }
         attendre("la synchro se termine par un message") { Reglages(ctx).dernierEtat.startsWith("Échec") }
         assertEquals("github_pat_fausse", Reglages(ctx).cle)
+        assertEquals("", Reglages(ctx).refusAuto)
         assertEquals("synchro régulière et au changement", setOf(1, 2), js.allPendingJobs.map { it.id }.toSet())
 
         // Réouverture avec les réglages enregistrés.

@@ -17,13 +17,18 @@ class SynchroJob : JobService() {
         Thread {
             val etat = synchroniser(applicationContext)
             // À reprogrammer à chaque fois : Android ne surveille l'agenda que pour un seul déclenchement.
-            if (Reglages(applicationContext).minutes > 0) surveiller(applicationContext)
+            if (Reglages(applicationContext).minutes > 0) sansArret(applicationContext) { surveiller(applicationContext) }
             jobFinished(params, params.jobId == PERIODIQUE && etat.startsWith("Échec : pas de réseau"))
         }.start()
         return true
     }
 
     override fun onStopJob(params: JobParameters) = true
+}
+
+/** Si Android refuse la synchro automatique, l'app le dit et la synchro à la demande continue de marcher. */
+private fun sansArret(ctx: Context, action: () -> Unit) {
+    Reglages(ctx).refusAuto = try { action(); "" } catch (e: RuntimeException) { e.message ?: e.javaClass.simpleName }
 }
 
 private fun tache(ctx: Context, id: Int) = JobInfo.Builder(id, ComponentName(ctx, SynchroJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
@@ -38,9 +43,9 @@ private fun surveiller(ctx: Context) {
 }
 
 /** minutes : 15 au moins (limite d'Android), 0 = seulement à la demande. */
-fun programmer(ctx: Context, minutes: Int) {
+fun programmer(ctx: Context, minutes: Int) = sansArret(ctx) {
     val js = ctx.getSystemService(JobScheduler::class.java)
-    if (minutes <= 0) { js.cancel(PERIODIQUE); js.cancel(AU_CHANGEMENT); return }
+    if (minutes <= 0) { js.cancel(PERIODIQUE); js.cancel(AU_CHANGEMENT); return@sansArret }
     js.schedule(tache(ctx, PERIODIQUE).setPeriodic(minutes * 60_000L).setPersisted(true).build())
     surveiller(ctx)
 }

@@ -50,6 +50,11 @@ class MainActivity : Activity() {
         construire()
     }
 
+    /** Un enregistrement refusé s'affiche au lieu de fermer l'app. */
+    private fun sansArret(action: () -> Unit) = try { action(); true } catch (e: Exception) {
+        etat.text = "Échec de l'enregistrement : ${e.message ?: e.javaClass.simpleName}"; false
+    }
+
     private fun titre(t: String) = TextView(this).apply {
         text = t; textSize = 18f; setTypeface(typeface, Typeface.BOLD); setTextColor(Color.parseColor("#12343A")); setPadding(0, dp(20), 0, dp(6))
     }
@@ -117,10 +122,9 @@ class MainActivity : Activity() {
             programmer(this, choisi)
         }
         colonne.addView(titre(""))
-        colonne.addView(bouton("Enregistrer", false) { enregistrer(); etat.text = if (r.complet) "Réglages enregistrés." else "Réglages incomplets : dépôt et clé." })
+        colonne.addView(bouton("Enregistrer", false) { if (sansArret { enregistrer() }) etat.text = if (r.complet) "Réglages enregistrés." else "Réglages incomplets : dépôt et clé." })
         colonne.addView(bouton("Synchroniser maintenant", true) {
-            enregistrer()
-            lancer()
+            if (sansArret { enregistrer() }) lancer()
         })
         colonne.addView(etat)
     }
