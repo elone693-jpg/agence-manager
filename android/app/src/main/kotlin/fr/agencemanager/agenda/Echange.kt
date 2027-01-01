@@ -65,7 +65,7 @@ fun synchroniser(ctx: Context, transport: Transport? = null): String = synchroni
         "Échec : pas de réseau ou GitHub injoignable (${e.javaClass.simpleName})."
     } catch (e: Exception) {
         "Échec inattendu : ${e.message ?: e.javaClass.simpleName}"
-    }
+    } + r.refusAuto.let { if (it.isEmpty()) "" else " Synchro automatique refusée par Android ($it) : utilisez « Synchroniser maintenant »." }
     r.dernierEtat = etat
     etat
 }

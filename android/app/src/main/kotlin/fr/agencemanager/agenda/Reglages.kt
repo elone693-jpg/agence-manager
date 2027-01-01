@@ -58,5 +58,10 @@ class Reglages(ctx: Context) {
         get() = p.getString("etat", "Aucune synchro pour l'instant.") ?: ""
         set(v) = p.edit().putString("etat", v).apply()
 
+    /** Raison donnée par Android s'il refuse la synchro automatique. */
+    var refusAuto: String
+        get() = p.getString("refusAuto", "") ?: ""
+        set(v) = p.edit().putString("refusAuto", v).apply()
+
     val complet get() = Regex("^[\\w.-]+/[\\w.-]+$").matches(depot) && cle.isNotEmpty()
 }

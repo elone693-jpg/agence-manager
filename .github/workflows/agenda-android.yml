@@ -65,11 +65,16 @@ jobs:
   emulateur:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 15, et Android 17 : la version du Fold.
+        image: ['android-35;default', 'android-37.0;google_apis']
     defaults:
       run:
         working-directory: android
     env:
-      IMAGE: system-images;android-35;default;x86_64
+      IMAGE: system-images;${{ matrix.image }};x86_64
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -87,6 +92,9 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
           OUTILS="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # Les outils préinstallés peuvent ignorer les images récentes : les mettre à jour d'abord.
+          (yes || true) | "$OUTILS/sdkmanager" --install 'cmdline-tools;latest' > /dev/null
+          for d in "$ANDROID_HOME"/cmdline-tools/latest*/bin; do OUTILS="$d"; done
           (yes || true) | "$OUTILS/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
           echo no | "$OUTILS/avdmanager" create avd -n essai -k "$IMAGE" --force
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x essai # échoue tout de suite si l'appareil n'est pas créé
