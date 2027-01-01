@@ -649,6 +649,35 @@ async function deplacerParBouton(page, selecteur) {
       verifier(!p.erreurs.length, p.erreurs.join(' | '));
       await p.context().close();
     });
+    await etape('Synchro complète avec le téléphone : changements reçus, tâches renvoyées, issue laissée ouverte', async () => {
+      const p = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
+      const d = await p.evaluate(async () => (await import('/js/ui/ctx.js')).today());
+      const tel = { v: 1, dev: 'abcdef', canal: 2, h: 'h1', du: d, au: d, fait: [], rdv: [{ r: '42', m: 1, c: 'Pro', t: 'Banque', d, h: '10:00', f: '11:00' }], ops: [{ n: 1, t: Date.now(), type: 'creer', k: 'tel-abcdef-1', c: { t: 'Visas du Fold', d, h: '16:00', f: '17:00' } }] };
+      const issues = { 1: { number: 1, title: 'Agenda', state: 'open', body: `#AGENDA\n#TEL ${JSON.stringify(tel)}`, created_at: new Date().toISOString() }, 2: { number: 2, title: 'AgenceManager vers téléphone', state: 'closed', body: '#CANAL' } };
+      let fichier = null, patchs = 0;
+      await p.route('https://api.github.com/**', async r => {
+        const u = r.request().url(), m = r.request().method(), n = /issues\/(\d+)$/.exec(u)?.[1];
+        const json = (b, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: JSON.stringify(b) });
+        if (m === 'OPTIONS') return json({});
+        if (/\/contents\/donnees\.json$/.test(u)) { if (m === 'PUT') { fichier = r.request().postDataJSON().content; return json({ content: { sha: 's' } }); } return fichier ? json({ content: fichier, sha: 's' }) : json({}, 404); }
+        if (n) { if (m === 'PATCH') { patchs++; Object.assign(issues[n], r.request().postDataJSON()); } return json(issues[n]); }
+        if (/\/issues\?/.test(u)) return json(Object.values(issues).filter(i => i.state === 'open'));
+        return json({ private: true });
+      });
+      const lancer = () => p.evaluate(async () => { const { sync } = await import('/js/ui/ctx.js'); sync.configurer({ owner: 'o', repo: 'r', token: 't' }); await sync.lancer(); while (sync.enCours) await new Promise(r => setTimeout(r, 50)); return sync.message; });
+      const msg = await lancer();
+      const canal = JSON.parse(issues[2].body.split('\n')[1] ?? 'null');
+      verifier(canal?.recu === 1 && canal.vu === 'h1' && canal.ev.some(e => e.k === 'tel-abcdef-1'), `${msg} ${issues[2].body.slice(0, 200)}`);
+      verifier(issues[1].state === 'open', 'issue du téléphone fermée');
+      verifier(JSON.parse(Buffer.from(fichier, 'base64').toString()).taches['tel-abcdef-1'].titre === 'Visas du Fold', 'tâche absente du dépôt');
+      await lancer();
+      verifier(patchs === 1, `${patchs} écritures au lieu d’une`);
+      await p.evaluate(async () => { const { changerRdv } = await import('/js/ui/ctx.js'); changerRdv('rdv-42', 'modifier', { t: 'Banque 2' }); });
+      await lancer();
+      verifier(JSON.parse(issues[2].body.split('\n')[1]).cmd[0]?.r === '42', 'ordre non transmis');
+      verifier(!p.erreurs.length, p.erreurs.join(' | '));
+      await p.context().close();
+    });
     await etape('iPhone en paysage (852×393) : reste en mode téléphone', async () => {
       const p = await ouvrir(navigateur, { viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true });
       await aller(p, 'planning');
