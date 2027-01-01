@@ -5,7 +5,7 @@
 import { DEFAUT_CATEGORIES, DEFAUT_OBLIGATIONS, DEFAUT_REGLAGES } from './defaults.js';
 
 export const COLLECTIONS = ['equipe', 'taches', 'absences', 'obligations', 'inbox', 'memos', 'reglages', 'agenda',
-  'boTaches', 'boAffectations', 'boOrdres', 'boCalendrier', 'boJournal'];
+  'boTaches', 'boAffectations', 'boOrdres', 'boCalendrier', 'boJournal', 'telOrdres'];
 // Collections fusionnées champ par champ (et non élément entier) : un seul élément y regroupe des
 // réglages modifiés indépendamment sur le Mac et l'iPhone. _tf : { chemin: horodatage } ; le chemin
 // descend d'un niveau dans les objets (« planif.heureEM »), pas dans les tableaux (« planif.regles »).
@@ -60,12 +60,13 @@ export class Store {
   get(col, id) { const v = this.data[col][id]; return v && !v._del ? { id, ...v } : null; }
   list(col) { return Object.entries(this.data[col]).filter(([, v]) => !v._del).map(([id, v]) => ({ id, ...v })); }
 
-  put(col, obj) {
+  // quand : date réelle d'un changement fait ailleurs (calendrier du téléphone) ; maintenant par défaut.
+  put(col, obj, quand = this.clock()) {
     const id = obj.id ?? uid();
     const { id: _ignore, ...rest } = obj;
     // _t strictement croissant : deux écritures dans la même milliseconde restent ordonnées.
     const ancien = this.data[col][id];
-    const t = Math.max(this.clock(), (ancien?._t ?? 0) + 1);
+    const t = Math.max(quand, (ancien?._t ?? 0) + 1);
     const { _tf: _a, _t: _b, _tfT: _c, ...champs } = rest;
     this.data[col][id] = PAR_CHAMP.has(col) ? { ...champs, _t: t, _tf: datesParChamp(ancien, champs, t), _tfT: t } : { ...rest, _t: t };
     this.emit();
@@ -78,9 +79,17 @@ export class Store {
     return this.put(col, { ...cur, ...fields, id });
   }
 
-  remove(col, id) {
+  // Date de dernière modification d'un champ.
+  dateChamp(col, id, champ) {
+    const el = this.data[col][id];
+    if (!el || !tfValide(el)) return el?._t ?? 0;
+    const dates = Object.entries(el._tf).filter(([ch]) => ch === champ || ch.startsWith(`${champ}.`)).map(([, t]) => t);
+    return dates.length ? Math.max(...dates) : 0;
+  }
+
+  remove(col, id, quand = this.clock()) {
     const prev = this.data[col][id]?._t ?? 0;
-    this.data[col][id] = { _del: true, _t: Math.max(this.clock(), prev + 1) };
+    this.data[col][id] = { _del: true, _t: Math.max(quand, prev + 1) };
     this.emit();
   }
 

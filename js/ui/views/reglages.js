@@ -1,5 +1,5 @@
 import { esc } from '../dom.js';
-import { store, categories, sync, rdvs, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
+import { store, categories, sync, rdvs, telephone, calendrier, territoire, fuseau, reglagesBO, bo, boEquipe, equipe, moi } from '../ctx.js';
 import { proposerCorrespondances } from '../../core/backoffice.js';
 import { boActif, tachesBO } from '../bo.js';
 import { ancienOutilModifie, repriseFaite } from '../../core/migrationBO.js';
@@ -134,16 +134,16 @@ function sectionAgenda(cfg) {
   // Lien lu dans les données synchronisées : jamais autre chose qu'un gist (pas de « javascript: » cliquable).
   const urlCal = /^https:\/\/gist\.githubusercontent\.com\//.test(cal.url ?? '') ? cal.url : '';
   const webcal = urlCal.replace(/^https:/, 'webcal:');
-  // Sur Android (Galaxy Fold…), pas de Raccourcis : ICSx⁵ pour l'abonnement, l'app AM Agenda pour l'envoi.
-  const android = /Android/i.test(navigator.userAgent);
-  const depot = cfg.owner && cfg.repo ? `${cfg.owner}/${cfg.repo}` : 'compte/dépôt';
+  // Android (Galaxy Fold…) : l'app AM Agenda fait les deux sens, sans calendrier publié.
+  const tel = telephone();
+  const android = !!tel || /Android/i.test(navigator.userAgent);
+  if (android) return sectionAgendaAndroid(cfg, { cal, tel, nb });
   return `<section class="card span-2" id="agenda-iphone">
-    <header><h2>${android ? 'Agenda du téléphone' : 'Agenda de l’iPhone'}</h2></header>
+    <header><h2>Agenda de l’iPhone</h2></header>
     ${!cfg.token ? '<div class="alert info">Activez d’abord la synchronisation ci-dessus : l’agenda passe par le même dépôt.</div>' : ''}
 
-    <h3 style="margin:6px 0 6px">${android ? '1. Vos tâches dans le calendrier du téléphone (Samsung Calendar)' : '1. Vos tâches dans le Calendrier (iPhone, Mac, Apple Watch)'}</h3>
+    <h3 style="margin:6px 0 6px">1. Vos tâches dans le Calendrier (iPhone, Mac, Apple Watch)</h3>
     <label class="check"><input type="checkbox" data-change="cal-actif" ${cal.actif ? 'checked' : ''} ${cfg.token ? '' : 'disabled'}> Publier mes tâches et absences dans un calendrier « AgenceManager »</label>
-    ${android && !cal.actif ? '<p class="small muted" style="margin:6px 0 0">Sur Android, l’abonnement passe par l’app gratuite ICSx⁵ : les étapes s’affichent une fois la case cochée.</p>' : ''}
     ${cal.actif ? `
       <label class="check small" style="margin-top:6px"><input type="checkbox" data-change="cal-noms" ${cal.nomsComplets ? 'checked' : ''}> Noms complets (sinon initiales, recommandé : visibles sur l’écran verrouillé)</label>
       ${calendrier.message ? `<p class="small ${calendrier.message.includes('non publié') ? '' : 'muted'}" style="${calendrier.message.includes('non publié') ? 'color:var(--danger)' : ''}">${esc(calendrier.message)}</p>` : ''}
@@ -151,37 +151,21 @@ function sectionAgenda(cfg) {
           <button class="btn small" data-act="cal-copier">Copier</button></div>
         <div class="row" style="margin-top:8px"><a class="btn primary small" href="${esc(webcal)}">S’abonner sur cet appareil</a></div>`
         : '<p class="small muted">Le lien d’abonnement apparaîtra après la prochaine synchronisation.</p>'}
-      ${android ? `<ol class="steps small">
-        <li>Votre clé d’accès doit aussi avoir l’autorisation <b>Gists</b> en <i>Read and write</i> (rubrique <i>Account permissions</i>).</li>
-        <li>Installez <b>ICSx⁵</b> (gratuit sur F-Droid, environ 2,50 € sur le Play Store).</li>
-        <li>Touchez <b>S’abonner sur cet appareil</b> : ICSx⁵ s’ouvre avec le lien (sinon, dans ICSx⁵, <b>+</b> puis collez le lien copié).</li>
-        <li>Nommez le calendrier exactement <b>AgenceManager</b> : sous ce nom, il n’est jamais renvoyé dans l’app comme rendez-vous.</li>
-        <li>Dans ICSx⁵, menu ⋮ → <i>Paramètres</i> → intervalle de synchronisation : <b>15 minutes</b> ou <b>1 heure</b>.</li>
-        <li>Dans Samsung Calendar, menu ☰ → <i>Gérer les calendriers</i> : cochez <b>AgenceManager</b>. La Galaxy Watch affiche les calendriers du téléphone.</li>
-      </ol>` : `<ol class="steps small">
+      <ol class="steps small">
         <li>Votre clé d’accès doit aussi avoir l’autorisation <b>Gists</b> en <i>Read and write</i> (rubrique <i>Account permissions</i>).</li>
         <li>Sur l’iPhone, touchez <b>S’abonner sur cet appareil</b> (ou Réglages → Apps → Calendrier → Comptes → Ajouter un compte → Autre → <i>Ajouter un calendrier avec abonnement</i>, puis collez le lien).</li>
         <li>Pour des mises à jour rapides : Réglages → Apps → Calendrier → Comptes → <b>Nouvelles données</b> → toutes les 15 minutes.</li>
         <li>L’Apple Watch affiche automatiquement les calendriers de l’iPhone.</li>
-      </ol>`}
+      </ol>
       <p class="tiny faint" style="margin:0">Le lien est secret mais pas protégé par mot de passe : ne le partagez pas. Il contient vos tâches (noms en initiales) et les absences sans leur motif ; les rendez-vous importés de l’iPhone n’y sont pas renvoyés.</p>` : ''}
 
-    <h3 style="margin:18px 0 6px">${android ? '2. Vos rendez-vous du téléphone (Outlook…) dans AgenceManager' : '2. Vos rendez-vous de l’iPhone dans AgenceManager'}</h3>
-    <p class="small muted" style="margin-top:0">${android ? 'L’app <b>AM Agenda</b>' : 'Un Raccourci'} envoie les rendez-vous des 31 prochains jours. Ils apparaissent hachurés dans le planning, en lecture seule, et sont pris en compte pour les conflits et les créneaux libres.</p>
+    <h3 style="margin:18px 0 6px">2. Vos rendez-vous de l’iPhone dans AgenceManager</h3>
+    <p class="small muted" style="margin-top:0">Un Raccourci envoie les rendez-vous des 31 prochains jours. Ils apparaissent hachurés dans le planning, en lecture seule, et sont pris en compte pour les conflits et les créneaux libres.</p>
     <div class="row small" style="margin-bottom:8px">
       ${imp?.dernierImport ? `<span class="pill ok">Dernier import : ${esc(new Date(imp.dernierImport).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</span><span class="pill">${nb} rendez-vous</span>${imp.ignores ? `<span class="pill warn">${esc(imp.ignores)} ligne(s) illisible(s)</span>` : ''}` : '<span class="pill">Aucun import pour l’instant</span>'}
       ${nb ? '<button class="btn small ghost danger" data-act="agenda-effacer">Effacer les rendez-vous importés</button>' : ''}
     </div>
-    ${android ? `<details open><summary class="small" style="cursor:pointer;font-weight:600">Installer AM Agenda (5 minutes)</summary>
-      <ol class="steps small">
-        <li>Vérifiez que vos réunions Outlook apparaissent dans <b>Samsung Calendar</b>. Sinon, dans Outlook : Paramètres → votre compte → <b>Synchroniser les calendriers</b>.</li>
-        <li><a class="btn small" href="${URL_APK_AGENDA}">Télécharger AM Agenda</a> puis ouvrez le fichier ; autorisez Chrome à installer des applications si Android le demande.</li>
-        <li>Dans AM Agenda : dépôt <code>${esc(depot)}</code>, une clé réservée à cette app (dépôt de données seul, droit <i>Issues</i> en lecture et écriture, rien d’autre), les calendriers à envoyer, et l’envoi automatique (toutes les 3 heures par exemple).</li>
-        <li>Paramètres de l’app AM Agenda → Batterie → <b>Non restreinte</b>, sinon Samsung peut retarder les envois.</li>
-        <li>Touchez <b>Envoyer maintenant</b> : les rendez-vous arrivent ici à la synchro suivante.</li>
-      </ol>
-      <p class="tiny faint" style="margin:0">Les rendez-vous annulés ou refusés ne sont pas envoyés. Vérifiez que la copie de l’agenda professionnel dans votre dépôt privé est autorisée par l’entreprise.</p>
-    </details>` : `<details><summary class="small" style="cursor:pointer;font-weight:600">Créer le Raccourci « Agenda vers AgenceManager » (5 minutes)</summary>
+    <details><summary class="small" style="cursor:pointer;font-weight:600">Créer le Raccourci « Agenda vers AgenceManager » (5 minutes)</summary>
       <ol class="steps small">
         <li>App <b>Raccourcis</b> → <b>+</b> → action <b>Rechercher des évènements du calendrier</b> :
           filtre <i>Calendrier</i> <b>n’est pas</b> <i>AgenceManager</i> ; filtre <i>Date de début</i> <b>est dans les prochains</b> <i>31 jours</i> ; limite : désactivée.</li>
@@ -201,10 +185,37 @@ Corps (JSON) : title = Agenda
         <li><b>Automatique</b> : onglet <i>Automatisation</i> → <b>+</b> → <i>Heure de la journée</i> (ex. 7 h 30, tous les jours) → <i>Exécuter immédiatement</i> → choisissez ce raccourci. Ajoutez-en une seconde à 13 h si vous le souhaitez.</li>
       </ol>
       <p class="tiny faint" style="margin:0">Choisissez dans le filtre les seuls calendriers utiles. Si votre iPhone contient l’agenda professionnel de l’entreprise, vérifiez que sa copie dans votre dépôt privé est autorisée.</p>
-    </details>`}
+    </details>
     <details style="margin-top:8px"><summary class="small" style="cursor:pointer">Importer à la main (essai)</summary>
       <textarea id="agenda-test" placeholder="#AGENDA&#10;2026-10-20T14:00:00+02:00|2026-10-20T15:00:00+02:00|Non|Travail|Comité" style="margin-top:8px;font-family:ui-monospace,monospace;font-size:12px"></textarea>
       <button class="btn small" data-act="agenda-test" style="margin-top:6px">Importer ce texte</button>
+    </details>
+  </section>`;
+}
+
+function sectionAgendaAndroid(cfg, { cal, tel, nb }) {
+  const depot = cfg.owner && cfg.repo ? `${cfg.owner}/${cfg.repo}` : 'compte/dépôt';
+  const attente = store.list('telOrdres').length;
+  return `<section class="card span-2" id="agenda-iphone">
+    <header><h2>Agenda du téléphone</h2></header>
+    ${!cfg.token ? '<div class="alert info">Activez d’abord la synchronisation ci-dessus : l’agenda passe par le même dépôt.</div>' : ''}
+    <p class="small muted" style="margin-top:0">L’app <b>AM Agenda</b> relie l’agenda du téléphone à AgenceManager, dans les deux sens. Vos tâches datées y forment un calendrier « AgenceManager » : déplacez, renommez, supprimez ou créez depuis l’un ou l’autre. Vos autres rendez-vous apparaissent hachurés ici ; touchez-les pour les modifier.</p>
+    <div class="row small" style="margin-bottom:8px">
+      ${tel ? `<span class="pill ok">Dernier changement reçu : ${esc(new Date(tel.lu).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }))}</span><span class="pill">${nb} rendez-vous</span>${attente ? `<span class="pill warn">${attente} modification(s) en attente du téléphone</span>` : ''}` : '<span class="pill">Téléphone pas encore relié</span>'}
+      ${nb ? '<button class="btn small ghost danger" data-act="agenda-effacer">Effacer les rendez-vous importés</button>' : ''}
+    </div>
+    ${cal.actif ? `<div class="alert warn">Un calendrier est encore publié par lien. AM Agenda le remplace : décochez la case pour supprimer ce lien, et retirez l’abonnement ICSx⁵ du téléphone, sinon vos tâches y seront en double.
+      <label class="check" style="margin-top:6px"><input type="checkbox" data-change="cal-actif" checked ${cfg.token ? '' : 'disabled'}> Publier mes tâches et absences par lien</label></div>` : ''}
+    <details ${tel ? '' : 'open'}><summary class="small" style="cursor:pointer;font-weight:600">Installer AM Agenda sur le téléphone (5 minutes)</summary>
+      <ol class="steps small">
+        <li>Sur le téléphone : <a class="btn small" href="${URL_APK_AGENDA}">Télécharger AM Agenda</a>, puis ouvrez le fichier. Autorisez Chrome à installer des applications si Android le demande.</li>
+        <li>Créez une <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">clé GitHub réservée à cette app</a> : dépôt de données seul, droit <i>Issues</i> en lecture et écriture, rien d’autre.</li>
+        <li>Dans AM Agenda : dépôt <code>${esc(depot)}</code>, la clé, et les calendriers à relier. Touchez <b>Synchroniser maintenant</b>.</li>
+        <li>Ouvrez AgenceManager, puis touchez une seconde fois <b>Synchroniser maintenant</b> : vos tâches arrivent dans l’agenda.</li>
+        <li>Dans Samsung Calendar, menu ☰ : cochez le calendrier <b>AgenceManager</b>. Pour créer une tâche depuis le téléphone, choisissez ce calendrier.</li>
+        <li>Paramètres de l’app AM Agenda → Batterie → <b>Non restreinte</b>, sinon Samsung peut retarder la synchro.</li>
+      </ol>
+      <p class="tiny faint" style="margin:0">Notes et participants ne sont pas envoyés au téléphone, mais les titres le sont en entier : évitez-y toute information sensible. Vérifiez que la copie de l’agenda professionnel dans votre dépôt privé est autorisée par l’entreprise.</p>
     </details>
   </section>`;
 }

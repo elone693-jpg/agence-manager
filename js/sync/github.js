@@ -5,6 +5,7 @@
 // reste sur l'appareil et n'est envoyée qu'à api.github.com.
 
 import { assainir, merge, sameData } from '../core/store.js';
+import { estCanal } from '../core/telephone.js';
 
 const API = 'https://api.github.com';
 const FICHIER = 'donnees.json';
@@ -128,12 +129,23 @@ export class GitHubSync {
 
   async dictees() {
     const { json } = await this.api('/issues?state=open&per_page=50&sort=created&direction=asc');
-    return (json ?? []).filter(i => !i.pull_request).map(i => ({
+    return (json ?? []).filter(i => !i.pull_request && !estCanal(i.title)).map(i => ({
       numero: i.number,
       titre: i.title ?? '',
       texte: (i.body?.trim() || i.title || '').trim(),
       recu: i.created_at,
     }));
+  }
+
+  // ---------- Agenda du téléphone (AM Agenda) ----------
+  // Récrit l'issue lue par le téléphone si son contenu diffère. Le titre est contrôlé : le numéro vient du
+  // téléphone, et ne doit jamais faire écraser une autre issue.
+  async publierCanal(numero, corps) {
+    const { json } = await this.api(`/issues/${numero}`);
+    if (!json || !estCanal(json.title)) return false;
+    if (json.body === corps) return false;
+    await this.api(`/issues/${numero}`, { method: 'PATCH', body: { body: corps } });
+    return true;
   }
 
   async cloreDictee(numero) {

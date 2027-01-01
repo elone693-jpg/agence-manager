@@ -11,7 +11,7 @@ export function ligneInst(i, { avecDate = false } = {}) {
     const quand = [avecDate ? fmtJour(i.date) : '', i.debut ? `${fmtHeure(i.debut)}${i.fin ? `–${fmtHeure(i.fin)}` : ''}` : 'Journée'].filter(Boolean).join(' · ');
     return `<div class="item ext" data-act="ouvrir-rdv" data-id="${esc(i.id)}">
       <span class="tick-ext" aria-hidden="true">📅</span>
-      <div class="what"><div class="title">${esc(t.titre)}</div><div class="meta">Agenda iPhone · ${esc(t.calendrier || '')}</div></div>
+      <div class="what"><div class="title">${esc(t.titre)}</div><div class="meta">Agenda du téléphone · ${esc(t.calendrier || '')}</div></div>
       <div class="when nowrap" style="text-align:right">${esc(quand)}</div></div>`;
   }
   const c = cat(t.cat);

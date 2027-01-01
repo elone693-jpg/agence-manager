@@ -17,7 +17,8 @@ android {
         minSdk = 26 // Android 8 : java.time disponible
         targetSdk = 35
         versionCode = numero
-        versionName = "1.0.$numero"
+        versionName = "2.0.$numero"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
         if (cleSignature != null) create("publication") {
@@ -37,4 +38,10 @@ android {
 }
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
-dependencies { implementation(project(":format")) }
+dependencies {
+    implementation(project(":format"))
+    // Tests sur un Android simulé seulement : rien de tout cela n'est dans l'app installée.
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+}

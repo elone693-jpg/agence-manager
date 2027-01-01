@@ -126,6 +126,7 @@ Dans la grille de la semaine, glisser une tâche la déplace : à l'heure où l'
 
 **App → Calendrier.** Option *Réglages → Agenda de l'iPhone → Publier mes tâches et absences*. À chaque synchronisation, si quelque chose a changé, l'app republie un fichier `.ics` dans un **gist secret** de votre compte (non listé, lisible seulement avec son adresse). L'iPhone s'abonne une fois à ce lien (bouton *S'abonner sur cet appareil*) : le calendrier « AgenceManager » apparaît alors dans Calendrier, sur le Mac et sur l'Apple Watch, mis à jour selon le réglage *Nouvelles données* d'iOS (15 min à 1 h). La clé d'accès doit avoir l'autorisation **Gists** en lecture et écriture. Noms en initiales par défaut, aucun motif d'absence, rendez-vous importés jamais renvoyés.
 
+**Calendrier → App.** Un Raccourci (« Agenda vers AgenceManager », étapes dans Réglages) lit les rendez-vous des 31 prochains jours, hors calendrier « AgenceManager », et les dépose dans le dépôt privé (issue « Agenda »). À la synchro, l'app remplace les rendez-vous à venir par ce nouvel instantané, ce qui reprend aussi les déplacements et suppressions. Ils apparaissent hachurés, en lecture seule, et comptent dans les conflits et la recherche de créneaux libres. Une automatisation iOS (*Heure de la journée*, *Exécuter immédiatement*) peut le lancer chaque matin.
 
 ## Fiabilité de la synchro et de la saisie (version 1.20.1)
 
@@ -144,17 +145,22 @@ Mise en page : mode téléphone sous 640 px de large ou sous 500 px de haut, mod
 
 Limites : les largeurs sont estimées à partir des définitions d'écran (1848 × 2448 px à l'intérieur, 1248 × 1972 px à l'extérieur) et de la densité habituelle de Samsung, sans essai sur l'appareil. Le glisser-déposer du Planning au doigt dépend de Chrome Android (appui long) ; à défaut, toucher la tâche ouvre sa fiche pour changer le jour ou l'heure. Les Raccourcis iPhone (dictée de la montre, import de l'agenda) n'existent pas sur Android.
 
-## Agenda sur Android : AM Agenda et ICSx⁵ (version 1.22.0)
+## Agenda sur Android, dans les deux sens : AM Agenda (version 1.24.0)
 
-Android n'a pas de Raccourcis. Les deux sens de l'agenda passent par deux apps, et Réglages → Agenda affiche les étapes Android quand AgenceManager est ouvert sur Android.
+AM Agenda (`android/`), petite app sans bibliothèque externe, relie l'agenda du téléphone à AgenceManager. Google Agenda n'intervient pas.
 
-- **App → calendrier du téléphone :** ICSx⁵ s'abonne au lien .ics déjà publié (calendrier à nommer « AgenceManager », mise à jour toutes les 15 minutes à 1 heure) et l'affiche dans Samsung Calendar.
-- **Calendrier du téléphone → app :** AM Agenda (`android/`), petite app sans bibliothèque externe. Elle lit les rendez-vous des 31 prochains jours dans les calendriers choisis (réunions Outlook comprises si Outlook synchronise ses calendriers avec Android), écarte les annulés et les refusés, et les envoie au dépôt de données dans le format du Raccourci iPhone (issue « Agenda », remplacée tant qu'AgenceManager ne l'a pas lue). Envoi automatique toutes les 1 à 12 heures, ou à la demande.
+- **Tâches :** un calendrier local « AgenceManager », rattaché à aucun compte, contient les tâches datées (14 jours passés, 1 an à venir, 90 jours pour les répétées). Déplacer, renommer, supprimer, créer ou cocher (✅ devant le titre) depuis n'importe quelle app d'agenda revient dans AgenceManager.
+- **Autres rendez-vous :** ceux des 60 prochains jours apparaissent hachurés dans AgenceManager. Un clic permet de les modifier ou de les supprimer ; pour une série, seule la date choisie change. Ceux qui ont des invités et les calendriers en lecture seule ne se modifient que sur le téléphone.
+- **Délais :** un changement sur le téléphone part en quelques secondes et est pris en compte dès qu'AgenceManager est ouvert. Dans l'autre sens, le téléphone relit toutes les 15 minutes (limite d'Android), à l'ouverture d'AM Agenda ou au prochain changement dans l'agenda.
+- **Conflits :** la modification la plus récente gagne, champ par champ, comme entre deux appareils.
 
-Construction : `.github/workflows/agenda-android.yml` teste la mise en forme (`android/format`, test Kotlin et `tests/agendaAndroid.test.mjs` sur le même fichier attendu), construit l'APK et le publie sur la release `agenda-android`. La publication exige deux secrets du dépôt, `AGENDA_KEYSTORE_B64` et `AGENDA_KEYSTORE_PASSWORD` : sans la même clé de signature, Android refuse les mises à jour. Sans ces secrets, l'APK de débogage est seulement joint au build.
+Échange : deux issues du dépôt privé, chacune écrite par un seul côté (format en tête de `js/core/telephone.js`). Changements et ordres sont renvoyés jusqu'à leur accusé de réception. La clé d'AM Agenda n'a besoin que du droit *Issues* : elle ne peut pas lire `donnees.json`. Elle est chiffrée par le Keystore d'Android, et l'app refuse un dépôt public.
 
-Limites : non essayée sur un vrai téléphone ; l'économiseur de batterie de Samsung peut retarder l'envoi automatique (régler l'app sur « Non restreinte ») ; la clé GitHub est chiffrée par le Keystore d'Android (à ressaisir sur un nouveau téléphone).
-**Calendrier → App.** Un Raccourci (« Agenda vers AgenceManager », étapes dans Réglages) lit les rendez-vous des 31 prochains jours, hors calendrier « AgenceManager », et les dépose dans le dépôt privé (issue « Agenda »). À la synchro, l'app remplace les rendez-vous à venir par ce nouvel instantané, ce qui reprend aussi les déplacements et suppressions. Ils apparaissent hachurés, en lecture seule, et comptent dans les conflits et la recherche de créneaux libres. Une automatisation iOS (*Heure de la journée*, *Exécuter immédiatement*) peut le lancer chaque matin.
+Ce que le téléphone ne reçoit pas : notes, participants, priorité, absences, tâches sans date. Les titres y sont en entier, noms compris, car on doit pouvoir les modifier : toute app autorisée à lire l'agenda les voit. GitHub garde l'historique des versions de ces issues.
+
+Limites : une tâche couvre 5 jours ouvrés au plus ; un événement plus long créé dans le calendrier « AgenceManager » est raccourci. Une répétition inconnue d'AgenceManager (tous les jours, nombre de fois…) reste seulement sur le téléphone. La description saisie à la création devient les notes ; modifiée ensuite, elle n'est pas reprise. Un seul téléphone à la fois. L'économiseur de batterie de Samsung peut retarder la synchro (régler l'app sur « Non restreinte »).
+
+Construction : `.github/workflows/agenda-android.yml` teste les calculs (`android/format`, mêmes fichiers d'exemple que `tests/telephone.test.mjs`), fait passer la synchro complète sur un Android simulé (`android/app/src/androidTest`), construit l'APK et le publie sur la release `agenda-android`. La publication exige les secrets `AGENDA_KEYSTORE_B64` et `AGENDA_KEYSTORE_PASSWORD` : sans la même clé de signature, Android refuse les mises à jour.
 
 ## Territoire et fuseau horaire
 
