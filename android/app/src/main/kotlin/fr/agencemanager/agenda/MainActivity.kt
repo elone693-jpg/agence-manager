@@ -100,7 +100,7 @@ class MainActivity : Activity() {
         val groupe = RadioGroup(this)
         for ((h, libelle) in FREQUENCES) groupe.addView(RadioButton(this).apply { id = View.generateViewId(); text = libelle; tag = h; isChecked = h == r.minutes; minHeight = dp(44) })
         colonne.addView(groupe)
-        colonne.addView(note("Pour que la synchro automatique ne soit pas bloqué : Paramètres de l'app, Batterie, « Non restreinte »."))
+        colonne.addView(note("Pour que la synchro automatique ne soit pas bloquée : Paramètres de l'app, Batterie, « Non restreinte »."))
         colonne.addView(bouton("Réglages de batterie de l'app", false) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         })
