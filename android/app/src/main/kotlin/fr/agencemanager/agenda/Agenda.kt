@@ -141,8 +141,9 @@ class AutresRendezVous(private val ctx: Context, private val exclus: Set<Long>, 
                     Rdv(if (serie) "$ev@${c.getLong(0)}" else "$ev", false, c.getString(4) ?: "", b.copy(t = uneLigne(c.getString(5) ?: "").ifEmpty { "(sans titre)" })))
             }
         }
-        val invites = avecInvites(lus.map { it.first }.toSet())
-        return lus.map { (ev, droit, r) -> r.copy(modifiable = droit && ev !in invites) }
+        val ids = lus.map { it.first }.toSet()
+        val fixes = avecInvites(ids) + repetesSansCompte(ids)
+        return lus.map { (ev, droit, r) -> r.copy(modifiable = droit && ev !in fixes) }
     }
 
     /** Événements avec au moins deux participants : les modifier pourrait leur envoyer un message. */
@@ -152,6 +153,21 @@ class AutresRendezVous(private val ctx: Context, private val exclus: Set<Long>, 
             Attendees.CONTENT_URI, arrayOf(Attendees.EVENT_ID), "${Attendees.EVENT_ID} IN (${lot.joinToString(",")})", null, null,
         )?.use { c -> while (c.moveToNext()) nb.merge(c.getLong(0), 1, Int::plus) }
         return nb.filterValues { it > 1 }.keys
+    }
+
+    /**
+     * Répétitions (ou dates détachées) qu'aucun compte n'a synchronisées. Android ne sait pas en changer une seule date :
+     * il efface toutes les occurrences affichées et ne recalcule que la date changée.
+     */
+    private fun repetesSansCompte(ids: Set<Long>): Set<Long> {
+        val out = mutableSetOf<Long>()
+        for (lot in ids.chunked(200)) cr.query(
+            Events.CONTENT_URI, arrayOf(Events._ID),
+            "${Events._ID} IN (${lot.joinToString(",")}) AND (((${Events.RRULE} IS NOT NULL OR ${Events.RDATE} IS NOT NULL) AND ${Events._SYNC_ID} IS NULL) " +
+                "OR (${Events.ORIGINAL_ID} IS NOT NULL AND ${Events.ORIGINAL_SYNC_ID} IS NULL))",
+            null, null,
+        )?.use { c -> while (c.moveToNext()) out += c.getLong(0) }
+        return out
     }
 
     /** Exécute un ordre d'AgenceManager. Renvoie "" ou la raison du refus. */
@@ -178,6 +194,7 @@ class AutresRendezVous(private val ctx: Context, private val exclus: Set<Long>, 
             avant = depuisBornes(debut, fin, c.getInt(5) == 1, zone).copy(t = c.getString(6) ?: "")
         } ?: return "calendrier illisible"
         if (ev in avecInvites(setOf(ev))) return "il a des invités"
+        if (ev in repetesSansCompte(setOf(ev))) return "c'est un rendez-vous répété sans compte, à changer dans l'agenda du téléphone"
         val exceptions = ContentUris.withAppendedId(Events.CONTENT_EXCEPTION_URI, ev)
         if (o.type == "supprimer") {
             val annule = ContentValues().apply { put(Events.STATUS, Events.STATUS_CANCELED) }

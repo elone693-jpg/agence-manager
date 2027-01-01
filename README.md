@@ -150,7 +150,7 @@ Limites : les largeurs sont estimées à partir des définitions d'écran (1848 
 AM Agenda (`android/`), petite app sans bibliothèque externe, relie l'agenda du téléphone à AgenceManager. Google Agenda n'intervient pas.
 
 - **Tâches :** un calendrier local « AgenceManager », rattaché à aucun compte, contient les tâches datées (14 jours passés, 1 an à venir, 90 jours pour les répétées). Déplacer, renommer, supprimer, créer ou cocher (✅ devant le titre) depuis n'importe quelle app d'agenda revient dans AgenceManager.
-- **Autres rendez-vous :** ceux des 60 prochains jours apparaissent hachurés dans AgenceManager. Un clic permet de les modifier ou de les supprimer ; pour une série, seule la date choisie change. Ceux qui ont des invités et les calendriers en lecture seule ne se modifient que sur le téléphone.
+- **Autres rendez-vous :** ceux des 60 prochains jours apparaissent hachurés dans AgenceManager. Un clic permet de les modifier ou de les supprimer ; pour une série, seule la date choisie change. Ceux qui ont des invités, les rendez-vous répétés qui ne sont rattachés à aucun compte (Google, Samsung…) et les calendriers en lecture seule ne se modifient que sur le téléphone.
 - **Délais :** un changement sur le téléphone part en quelques secondes et est pris en compte dès qu'AgenceManager est ouvert. Dans l'autre sens, le téléphone relit toutes les 15 minutes (limite d'Android), à l'ouverture d'AM Agenda ou au prochain changement dans l'agenda.
 - **Conflits :** la modification la plus récente gagne, champ par champ, comme entre deux appareils.
 

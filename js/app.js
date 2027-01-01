@@ -452,7 +452,7 @@ function ouvrirRdv(id) {
       </div>
       <p class="small muted" style="margin:0">Changé dans le téléphone à son prochain passage.${r.ref.includes('@') ? ' Rendez-vous répété : seule cette date change.' : ''}</p></form>`
     : `<div class="dlg-body"><div><b>${esc(quand)}</b></div>${origine}
-      <p class="small muted" style="margin:0">${tel ? 'À modifier dans l’agenda du téléphone : ce rendez-vous a des invités, ou son calendrier est en lecture seule.' : 'Pour le modifier, changez-le dans l’agenda du téléphone : il sera mis à jour au prochain import.'}</p></div>`;
+      <p class="small muted" style="margin:0">${tel ? 'À modifier dans l’agenda du téléphone : ce rendez-vous a des invités, se répète sans être rattaché à un compte, ou son calendrier est en lecture seule.' : 'Pour le modifier, changez-le dans l’agenda du téléphone : il sera mis à jour au prochain import.'}</p></div>`;
   ouvrirDialogue(`
     <div class="dlg-head"><h2>📅 ${esc(r.titre)}</h2><button class="btn icon ghost" data-close aria-label="Fermer">${ICONES.fermer}</button></div>
     ${corps}

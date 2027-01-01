@@ -63,7 +63,8 @@ class EchangeTest {
     private fun ev(k: String, t: String, d: LocalDate = demain, h: String = "09:00", f: String = "10:00") = JSONObject().put("k", k).put("t", t).put("d", "$d").put("h", h).put("f", f)
 
     private fun ms(d: LocalDate, h: String) = d.atTime(LocalTime.parse(h)).atZone(zone).toInstant().toEpochMilli()
-    private fun evenement(cal: Long, titre: String, d: LocalDate = demain, h: String = "09:00", rrule: String? = null): Long = ContentUris.parseId(cr.insert(Events.CONTENT_URI, ContentValues().apply {
+    private fun evenement(cal: Long, titre: String, d: LocalDate = demain, h: String = "09:00", rrule: String? = null, compte: String? = null): Long = ContentUris.parseId(cr.insert(if (compte == null) Events.CONTENT_URI else commeCompte(Events.CONTENT_URI), ContentValues().apply {
+        if (compte != null) put(Events._SYNC_ID, compte)
         put(Events.CALENDAR_ID, cal); put(Events.TITLE, titre); put(Events.DTSTART, ms(d, h)); put(Events.EVENT_TIMEZONE, zone.id)
         if (rrule == null) put(Events.DTEND, ms(d, h) + 3_600_000) else { put(Events.DURATION, "P3600S"); put(Events.RRULE, rrule) }
     })!!)
@@ -82,7 +83,7 @@ class EchangeTest {
     /** État complet d'un calendrier, joint aux échecs. */
     private fun etat(cal: Long): String {
         val sb = StringBuilder("\nÉvénements :")
-        cr.query(Events.CONTENT_URI, arrayOf("_id", "title", "dtstart", "dtend", "duration", "rrule", "original_id", "original_sync_id", "originalInstanceTime", "eventStatus", "deleted", "lastDate"), "calendar_id = $cal", null, "_id")!!.use { c ->
+        cr.query(Events.CONTENT_URI, arrayOf("_id", "title", "dtstart", "dtend", "duration", "rrule", "_sync_id", "original_id", "original_sync_id", "originalInstanceTime", "eventStatus", "deleted", "lastDate"), "calendar_id = $cal", null, "_id")!!.use { c ->
             while (c.moveToNext()) sb.append("\n" + (0 until c.columnCount).joinToString(" | ") { "${c.getColumnName(it)}=${c.getString(it)}" })
         }
         return sb.append("\nInstances : ${visibles(cal)}").toString()
@@ -165,14 +166,16 @@ class EchangeTest {
 
     @Test fun ordresSurLesAutresRendezVous() {
         val banque = evenement(pro, "Banque")
-        val serie = evenement(pro, "Série", h = "11:00", rrule = "FREQ=WEEKLY;COUNT=3")
+        evenement(pro, "Série", h = "11:00", rrule = "FREQ=WEEKLY;COUNT=3", compte = "serie-1")
+        evenement(pro, "Locale", h = "17:00", rrule = "FREQ=WEEKLY;COUNT=3")
         val reunion = evenement(pro, "Réunion", h = "15:00")
         for (m in listOf("a@exemple.fr", "b@exemple.fr")) cr.insert(Attendees.CONTENT_URI, ContentValues().apply { put(Attendees.EVENT_ID, reunion); put(Attendees.ATTENDEE_EMAIL, m); put(Attendees.ATTENDEE_RELATIONSHIP, Attendees.RELATIONSHIP_ATTENDEE) })
         passer()
         val rdv = envoye.getJSONArray("rdv").objets()
-        assertEquals(mapOf("Banque" to 1, "Série" to 1, "Réunion" to 0), rdv.associate { it.getString("t") to it.getInt("m") })
-        assertEquals(5, rdv.size)
+        assertEquals(mapOf("Banque" to 1, "Série" to 1, "Locale" to 0, "Réunion" to 0), rdv.associate { it.getString("t") to it.getInt("m") })
+        assertEquals(8, rdv.size)
         val refs = rdv.filter { it.getString("t") == "Série" }.map { it.getString("r") }
+        val locale = rdv.first { it.getString("t") == "Locale" }.getString("r")
         fun cmd(id: String, r: String, type: String, c: JSONObject = JSONObject()) = JSONObject().put("id", id).put("r", r).put("type", type).put("c", c)
         val ordres = listOf(
             cmd("o1", "$banque", "modifier", ev("", "Banque 2", demain.plusDays(1), "10:00", "10:30")),
@@ -180,14 +183,16 @@ class EchangeTest {
             cmd("o3", refs[2], "supprimer"),
             cmd("o4", "$reunion", "supprimer"),
             cmd("o5", "999999", "modifier", JSONObject().put("t", "x")),
+            cmd("o8", locale, "supprimer"),
         )
         agenceManager(emptyList(), ordres)
         passer()
-        assertEquals(mapOf("o1" to "", "o2" to "", "o3" to "", "o4" to "il a des invités", "o5" to "il n'existe plus sur le téléphone"), envoye.getJSONArray("fait").objets().associate { it.getString("id") to it.optString("e") })
+        assertEquals(mapOf("o1" to "", "o2" to "", "o3" to "", "o4" to "il a des invités", "o5" to "il n'existe plus sur le téléphone",
+            "o8" to "c'est un rendez-vous répété sans compte, à changer dans l'agenda du téléphone"), envoye.getJSONArray("fait").objets().associate { it.getString("id") to it.optString("e") })
         val v = visibles(pro)
         assertEquals(ms(demain.plusDays(1), "10:00"), v["Banque 2"])
         assertEquals(etat(pro), listOf(ms(demain, "11:00"), ms(demain.plusDays(8), "12:00")), v.filterKeys { it.startsWith("Série") }.values.sorted())
-        assertTrue("Réunion" in v)
+        assertTrue("Réunion" in v); assertEquals(3, v.keys.count { it.startsWith("Locale") })
 
         // L'ordre n'est exécuté qu'une fois, même encore présent au passage suivant.
         changer(banque, Events.TITLE to "Banque 3")
@@ -196,7 +201,7 @@ class EchangeTest {
         val detachee = envoye.getJSONArray("rdv").objets().first { it.getString("t") == "Série" && it.getString("h") == "12:00" }.getString("r")
         agenceManager(emptyList(), listOf(cmd("o6", detachee, "supprimer"), cmd("o7", "$banque", "supprimer")))
         passer()
-        assertEquals(setOf("Série", "Réunion"), visibles(pro).keys)
+        assertEquals(etat(pro), setOf("Série", "Réunion"), visibles(pro).keys.filterNot { it.startsWith("Locale") }.toSet())
     }
 
     @Test fun depotPublicOuCalendrierExclu_rienNEstEnvoye() {
