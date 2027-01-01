@@ -79,6 +79,14 @@ class EchangeTest {
         }
         return out
     }
+    /** État complet d'un calendrier, joint aux échecs. */
+    private fun etat(cal: Long): String {
+        val sb = StringBuilder("\nÉvénements :")
+        cr.query(Events.CONTENT_URI, arrayOf("_id", "title", "dtstart", "dtend", "duration", "rrule", "original_id", "original_sync_id", "originalInstanceTime", "eventStatus", "deleted", "lastDate"), "calendar_id = $cal", null, "_id")!!.use { c ->
+            while (c.moveToNext()) sb.append("\n" + (0 until c.columnCount).joinToString(" | ") { "${c.getColumnName(it)}=${c.getString(it)}" })
+        }
+        return sb.append("\nInstances : ${visibles(cal)}").toString()
+    }
     private val app get() = CalendrierApp(ctx).trouver()!!
     private fun idDe(titre: String): Long = cr.query(Events.CONTENT_URI, arrayOf(Events._ID), "${Events.TITLE} = ? AND ${Events.DELETED} = 0", arrayOf(titre), null)!!.use { assertTrue(titre, it.moveToFirst()); it.getLong(0) }
     private fun commeCompte(u: Uri) = u.buildUpon().appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
@@ -178,7 +186,7 @@ class EchangeTest {
         assertEquals(mapOf("o1" to "", "o2" to "", "o3" to "", "o4" to "il a des invités", "o5" to "il n'existe plus sur le téléphone"), envoye.getJSONArray("fait").objets().associate { it.getString("id") to it.optString("e") })
         val v = visibles(pro)
         assertEquals(ms(demain.plusDays(1), "10:00"), v["Banque 2"])
-        assertEquals(listOf(ms(demain, "11:00"), ms(demain.plusDays(8), "12:00")), v.filterKeys { it.startsWith("Série") }.values.sorted())
+        assertEquals(etat(pro), listOf(ms(demain, "11:00"), ms(demain.plusDays(8), "12:00")), v.filterKeys { it.startsWith("Série") }.values.sorted())
         assertTrue("Réunion" in v)
 
         // L'ordre n'est exécuté qu'une fois, même encore présent au passage suivant.
