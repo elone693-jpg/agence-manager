@@ -1,0 +1,2 @@
+#CANAL
+{"v":1,"dev":"abc123def456","recu":5,"vu":"ff","tz":"Europe/Paris","du":"2026-12-28","au":"2028-01-11","ev":[{"k":"t1","t":"Point équipe","d":"2027-01-12","h":"09:00","f":"10:00","s":1},{"k":"t3","t":"Visas","d":"2027-01-20"}],"cmd":[{"id":"o3","r":"42","type":"modifier","c":{"t":"Banque"}}]}

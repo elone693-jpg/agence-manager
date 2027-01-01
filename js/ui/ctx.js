@@ -9,6 +9,7 @@ import { GitHubSync, b64ToUtf8, reconcilier } from '../sync/github.js';
 import { DEFAUT_REGLAGES, DEFAUT_OBLIGATIONS } from '../core/defaults.js';
 import { joursAbsenceBO, absencesPourAM, donneesBO } from '../core/backoffice.js';
 import { estImportAgenda, lireImport, planImport, instancesRdv } from '../core/agendaIphone.js';
+import { lireTelephone, appliquerOps, planRdv, avecChamps, nouvelOrdre, contenuCanal } from '../core/telephone.js';
 import { buildIcs } from '../core/ics.js';
 import { absencesDeTaches } from '../core/groupe.js';
 import { teinteCategorie } from './palette.js';
@@ -103,7 +104,7 @@ export const insts = (from, to, { avecAgenda = false } = {}) => {
 };
 export const absencesSur = d => absencesLe(absences(), d);
 export const estOuvre = d => isOuvre(d);
-const CAT_AGENDA = { id: '__agenda', nom: 'Agenda iPhone', couleur: '#7C949A', duree: 60 };
+const CAT_AGENDA = { id: '__agenda', nom: 'Agenda du téléphone', couleur: '#7C949A', duree: 60 };
 // Couleurs à l'affichage : palette des séries de la charte (les données ne sont pas modifiées).
 const teinte = c => ({ ...c, couleur: teinteCategorie(c.couleur) });
 export const cat = id => (id === '__agenda' ? CAT_AGENDA : teinte(store.categorie(id)));
@@ -188,10 +189,12 @@ export const sync = {
       // 1. Dictées en attente → éléments locaux (ids déterministes).
       // Les issues « Agenda » viennent du Raccourci d'import de l'agenda iPhone.
       const dictees = await gh.dictees();
-      let rdvImportes = null;
+      let rdvImportes = null, bilanTel = null;
       for (const d of dictees) {
         if (!d.texte) continue;
-        if (estImportAgenda(d.titre, d.texte)) rdvImportes = importerAgenda(d.texte, new Date(d.recu));
+        const tel = lireTelephone(d.texte);
+        if (tel) { d.garder = true; bilanTel = importerTelephone(tel) ?? bilanTel; }
+        else if (estImportAgenda(d.titre, d.texte)) rdvImportes = importerAgenda(d.texte, new Date(d.recu));
         else appliquerAnalyse(d.texte, analyser(d.texte, contexteAnalyse()), { id: `voix-${d.numero}`, source: 'montre', recu: d.recu });
       }
       // 2. Fusion avec le dépôt.
@@ -202,10 +205,13 @@ export const sync = {
       if (!sameData(donnees, store.data)) store.replace(donnees);
       this.fusionnee = true;
       // 3. Dictées clôturées seulement une fois enregistrées dans le dépôt.
-      for (const d of dictees) await gh.cloreDictee(d.numero).catch(() => {});
+      // L'issue du téléphone reste ouverte : il la récrit sur place.
+      for (const d of dictees) if (!d.garder) await gh.cloreDictee(d.numero).catch(() => {});
       const nbDictees = dictees.filter(d => !estImportAgenda(d.titre, d.texte)).length;
       if (nbDictees) this.nouvellesDictees?.(nbDictees);
       if (rdvImportes) this.agendaImporte?.(rdvImportes);
+      if (bilanTel) this.telephoneLu?.(bilanTel);
+      await publierTelephone(gh);
       // 4. Calendrier abonné (iPhone, Mac, montre) : republié seulement s'il a changé.
       await actualiserBO(gh);
       await publierCalendrierSiBesoin(gh);
@@ -231,6 +237,51 @@ export function importerAgenda(texte, recu = new Date()) {
   for (const id of supprimer) store.remove('agenda', id);
   store.put('reglages', { ...(store.get('reglages', 'agendaIphone') ?? {}), id: 'agendaIphone', dernierImport: recu.toISOString(), total, ignores: ignores.length });
   return { total, ajoutes: aEcrire.length, supprimes: supprimer.length, ignores: ignores.length };
+}
+
+// ---------- Agenda du téléphone Android (AM Agenda), dans les deux sens ----------
+export const telephone = () => store.get('reglages', 'telephone');
+const ordres = () => store.list('telOrdres');
+
+// Applique un message du téléphone ; null s'il a déjà été lu.
+export function importerTelephone(m) {
+  const avant = telephone();
+  const memeApp = avant?.dev === m.dev;
+  if (memeApp && avant.vu === m.h && avant.canal === m.canal) return null;
+  const recu = memeApp ? avant.recu ?? 0 : 0;
+  return store.lot(() => {
+    // App réinstallée : les ordres en attente visaient des rendez-vous qu'elle ne numérote plus pareil.
+    const finis = new Map(m.fait.map(f => [f.id, f.erreur]));
+    let erreur = '';
+    for (const k of ordres()) if (!memeApp || finis.has(k.id)) { erreur = finis.get(k.id) || erreur; store.remove('telOrdres', k.id); }
+    const changements = appliquerOps(store, m, recu, { aujourdhui: today(), analyse: titre => {
+      const a = analyser(titre, contexteAnalyse());
+      return { cat: a.cat ?? store.reglages().categorieDefaut, collabs: a.collabs ?? [] };
+    } });
+    const { ecrire: aEcrire, supprimer } = planRdv(rdvs(), m, ordres());
+    for (const r of aEcrire) store.put('agenda', r);
+    for (const id of supprimer) store.remove('agenda', id);
+    store.put('reglages', { id: 'telephone', dev: m.dev, canal: m.canal, vu: m.h, recu: Math.max(recu, ...m.ops.map(o => o.n)), lu: new Date().toISOString() });
+    return { changements, erreur };
+  });
+}
+
+// Modifie ou supprime un rendez-vous du téléphone : visible tout de suite ici, exécuté au prochain passage d'AM Agenda.
+export function changerRdv(id, type, champs = {}) {
+  const r = store.get('agenda', id);
+  if (!r?.modifiable || !r.ref) return;
+  store.lot(() => {
+    const { ordre, remplace } = nouvelOrdre(ordres(), r.ref, type, champs);
+    for (const k of remplace) store.remove('telOrdres', k);
+    store.put('telOrdres', ordre);
+    if (type === 'supprimer') store.remove('agenda', id); else store.put('agenda', avecChamps(r, champs));
+  });
+}
+
+async function publierTelephone(gh) {
+  const tel = telephone();
+  if (!tel?.canal) return;
+  await gh.publierCanal(tel.canal, contenuCanal({ taches: taches(), commandes: ordres(), tel, tz: fuseau(), aujourdhui: today() }));
 }
 
 export function effacerAgendaImporte() { for (const r of rdvs()) store.remove('agenda', r.id); }

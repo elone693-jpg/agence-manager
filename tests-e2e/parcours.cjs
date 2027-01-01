@@ -618,15 +618,63 @@ async function deplacerParBouton(page, selecteur) {
       verifier(!p.erreurs.length, p.erreurs.join(' | '));
       await p.context().close();
     });
-    await etape('Android (Fold ouvert) : Réglages montre AM Agenda et ICSx⁵, pas le Raccourci iPhone', async () => {
+    await etape('Android (Fold ouvert) : Réglages montre AM Agenda, pas le Raccourci iPhone', async () => {
       const p = await ouvrir(navigateur, { viewport: { width: 760, height: 980 }, isMobile: true, hasTouch: true,
         userAgent: 'Mozilla/5.0 (Linux; Android 16; SM-F966B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Mobile Safari/537.36' });
       await aller(p, 'reglages');
       const texte = await p.locator('#agenda-iphone').innerText();
       verifier(/Agenda du téléphone/.test(texte), 'titre Android absent');
-      verifier(/ICSx⁵/.test(texte), 'étapes ICSx⁵ absentes');
       verifier(await p.locator('#agenda-iphone a[href$="AgenceManager-Agenda.apk"]').count() === 1, 'lien de téléchargement d’AM Agenda absent');
       verifier(!/Raccourci « Agenda vers AgenceManager »/.test(texte), 'étapes du Raccourci iPhone affichées sur Android');
+      verifier(!p.erreurs.length, p.erreurs.join(' | '));
+      await p.context().close();
+    });
+    await etape('Rendez-vous du téléphone : modifier puis supprimer crée un ordre pour AM Agenda', async () => {
+      const p = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
+      await p.evaluate(async () => {
+        const { importerTelephone, today } = await import('/js/ui/ctx.js'), d = today();
+        importerTelephone({ dev: 'abcdef', canal: 7, h: 'x', du: d, au: d, ops: [], fait: [], rdv: [{ id: 'rdv-42', ref: '42', modifiable: true, calendrier: 'Pro', titre: 'Banque', date: d, debut: '10:00', fin: '11:00', journee: false }] });
+      });
+      await aller(p, 'aujourdhui');
+      await p.locator('[data-act="ouvrir-rdv"]').first().click();
+      await p.fill('#f-rdv [name=titre]', 'Banque <b>2</b>'); await p.fill('#f-rdv [name=debut]', '14:00'); await p.fill('#f-rdv [name=fin]', '15:30');
+      await p.click('[form=f-rdv]');
+      const lire = () => p.evaluate(async () => { const { store } = await import('/js/ui/ctx.js'); return { o: store.list('telOrdres').map(k => [k.ref, k.type, k.c.t, k.c.h, k.c.f]), r: store.list('agenda').map(r => [r.titre, r.debut]) }; });
+      let v = await lire();
+      verifier(JSON.stringify(v) === JSON.stringify({ o: [['42', 'modifier', 'Banque <b>2</b>', '14:00', '15:30']], r: [['Banque <b>2</b>', '14:00']] }), JSON.stringify(v));
+      await p.locator('[data-act="ouvrir-rdv"]').first().click();
+      await p.click('[data-suppr]'); await p.click('[data-ok]'); await p.waitForTimeout(200);
+      v = await lire();
+      verifier(v.o.length === 1 && v.o[0][1] === 'supprimer' && !v.r.length, JSON.stringify(v));
+      verifier(!p.erreurs.length, p.erreurs.join(' | '));
+      await p.context().close();
+    });
+    await etape('Synchro complète avec le téléphone : changements reçus, tâches renvoyées, issue laissée ouverte', async () => {
+      const p = await ouvrir(navigateur, { viewport: { width: 1400, height: 900 } });
+      const d = await p.evaluate(async () => (await import('/js/ui/ctx.js')).today());
+      const tel = { v: 1, dev: 'abcdef', canal: 2, h: 'h1', du: d, au: d, fait: [], rdv: [{ r: '42', m: 1, c: 'Pro', t: 'Banque', d, h: '10:00', f: '11:00' }], ops: [{ n: 1, t: Date.now(), type: 'creer', k: 'tel-abcdef-1', c: { t: 'Visas du Fold', d, h: '16:00', f: '17:00' } }] };
+      const issues = { 1: { number: 1, title: 'Agenda', state: 'open', body: `#AGENDA\n#TEL ${JSON.stringify(tel)}`, created_at: new Date().toISOString() }, 2: { number: 2, title: 'AgenceManager vers téléphone', state: 'closed', body: '#CANAL' } };
+      let fichier = null, patchs = 0;
+      await p.route('https://api.github.com/**', async r => {
+        const u = r.request().url(), m = r.request().method(), n = /issues\/(\d+)$/.exec(u)?.[1];
+        const json = (b, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: JSON.stringify(b) });
+        if (m === 'OPTIONS') return json({});
+        if (/\/contents\/donnees\.json$/.test(u)) { if (m === 'PUT') { fichier = r.request().postDataJSON().content; return json({ content: { sha: 's' } }); } return fichier ? json({ content: fichier, sha: 's' }) : json({}, 404); }
+        if (n) { if (m === 'PATCH') { patchs++; Object.assign(issues[n], r.request().postDataJSON()); } return json(issues[n]); }
+        if (/\/issues\?/.test(u)) return json(Object.values(issues).filter(i => i.state === 'open'));
+        return json({ private: true });
+      });
+      const lancer = () => p.evaluate(async () => { const { sync } = await import('/js/ui/ctx.js'); sync.configurer({ owner: 'o', repo: 'r', token: 't' }); await sync.lancer(); while (sync.enCours) await new Promise(r => setTimeout(r, 50)); return sync.message; });
+      const msg = await lancer();
+      const canal = JSON.parse(issues[2].body.split('\n')[1] ?? 'null');
+      verifier(canal?.recu === 1 && canal.vu === 'h1' && canal.ev.some(e => e.k === 'tel-abcdef-1'), `${msg} ${issues[2].body.slice(0, 200)}`);
+      verifier(issues[1].state === 'open', 'issue du téléphone fermée');
+      verifier(JSON.parse(Buffer.from(fichier, 'base64').toString()).taches['tel-abcdef-1'].titre === 'Visas du Fold', 'tâche absente du dépôt');
+      await lancer();
+      verifier(patchs === 1, `${patchs} écritures au lieu d’une`);
+      await p.evaluate(async () => { const { changerRdv } = await import('/js/ui/ctx.js'); changerRdv('rdv-42', 'modifier', { t: 'Banque 2' }); });
+      await lancer();
+      verifier(JSON.parse(issues[2].body.split('\n')[1]).cmd[0]?.r === '42', 'ordre non transmis');
       verifier(!p.erreurs.length, p.erreurs.join(' | '));
       await p.context().close();
     });

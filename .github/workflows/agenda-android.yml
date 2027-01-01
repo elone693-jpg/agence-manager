@@ -61,8 +61,48 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
 
+  # La synchro sur le vrai fournisseur de calendrier d'Android, avec un faux GitHub.
+  emulateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: android
+    env:
+      IMAGE: system-images;android-35;default;x86_64
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          gradle-version: 8.14.3
+      - name: Démarrer l'émulateur
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          OUTILS="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$OUTILS/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | "$OUTILS/avdmanager" create avd -n essai -k "$IMAGE" --force
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x essai # échoue tout de suite si l'appareil n'est pas créé
+          nohup "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulateur.log" 2>&1 &
+      - name: Construire
+        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
+      - name: Essais dans les deux sens
+        run: |
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 "$RUNNER_TEMP/emulateur.log"; exit 1; }
+          gradle :app:connectedDebugAndroidTest --console=plain
+      - name: Rapport en cas d'échec
+        if: failure()
+        run: python3 -c "import glob,re;[print(re.sub('<system-(out|err)>.*?</system-(out|err)>','',open(f).read(),flags=re.S)[:12000]) for f in glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml',recursive=True)]"
+
   publier:
-    needs: apk
+    needs: [apk, emulateur]
     if: needs.apk.outputs.signe == 'oui'
     runs-on: ubuntu-latest
     permissions:
@@ -81,5 +121,5 @@ jobs:
           gh release delete agenda-android --yes --cleanup-tag || true
           gh release create agenda-android AgenceManager-Agenda.apk \
             --title "AM Agenda pour Android (construction $GITHUB_RUN_NUMBER)" \
-            --notes "Envoie les rendez-vous du calendrier Android à AgenceManager. Installation : télécharger AgenceManager-Agenda.apk depuis le téléphone, l'ouvrir, autoriser Chrome à installer des applications. SHA-256 : $EMPREINTE" \
+            --notes "Relie l'agenda Android à AgenceManager, dans les deux sens. Installation : télécharger AgenceManager-Agenda.apk depuis le téléphone, l'ouvrir, autoriser Chrome à installer des applications. SHA-256 : $EMPREINTE" \
             --latest=false --target "$GITHUB_SHA"
